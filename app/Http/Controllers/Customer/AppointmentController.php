@@ -3,9 +3,53 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
+use App\Models\Vehicle;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AppointmentController extends Controller
 {
-    //
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'vehicle_id' => ['required', 'integer', 'exists:vehicles,id'],
+            'service_bay_id' => ['required', 'integer', 'exists:service_bays,id'],
+            'scheduled_at' => ['required', 'date', 'after:now'],
+            'service_type' => ['required', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $ownsVehicle = Vehicle::where('id', $validated['vehicle_id'])
+            ->where('user_id', Auth::id())
+            ->exists();
+
+        if (! $ownsVehicle) {
+            return back()->withErrors(['vehicle_id' => 'You can only book appointments for your own vehicles.']);
+        }
+
+        $conflict = Appointment::where('service_bay_id', $validated['service_bay_id'])
+            ->where('scheduled_at', $validated['scheduled_at'])
+            ->whereNotIn('status', ['cancelled'])
+            ->exists();
+
+        if ($conflict) {
+            return back()->withErrors([
+                'scheduled_at' => 'That service bay is already booked at the selected date and time.',
+            ])->withInput();
+        }
+
+        Appointment::create([
+            'user_id' => Auth::id(),
+            'vehicle_id' => $validated['vehicle_id'],
+            'service_bay_id' => $validated['service_bay_id'],
+            'scheduled_at' => $validated['scheduled_at'],
+            'service_type' => trim($validated['service_type']),
+            'notes' => $validated['notes'] ?? null,
+            'status' => 'pending',
+        ]);
+
+        return back()->with('status', 'Appointment request submitted and waiting for confirmation.');
+    }
 }
