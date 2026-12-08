@@ -15,6 +15,11 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RoleAndUserSeeder::class);
 
+        $this->call([
+            RoleAndUserSeeder::class,
+            WorkshopDataSeeder::class,
+        ]);
+
         // User::factory(10)->create();
 
         User::factory()->create([
