@@ -2,13 +2,18 @@
 
 use App\Http\Controllers\Customer\AppointmentController;
 use App\Http\Controllers\Customer\VehicleController;
+use App\Http\Controllers\Inventory\PurchaseOrderController;
+use App\Http\Controllers\Inventory\RequisitionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Workshop\JobCardController;
 use App\Http\Controllers\Workshop\PartRequisitionController;
 use App\Models\Appointment;
 use App\Models\JobCard;
 use App\Models\Part;
+use App\Models\PartRequisition;
+use App\Models\PurchaseOrder;
 use App\Models\ServiceBay;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Support\Facades\Auth;
@@ -86,9 +91,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('role:technician|admin')
         ->name('workshop.requisitions.store');
 
-    Route::get('/inventory/dashboard', fn () => view('portals.inventory'))
+    Route::get('/inventory/dashboard', function () {
+        $parts = Part::with('supplier')->orderBy('name')->get();
+
+        return view('portals.inventory', [
+            'parts' => $parts,
+            'lowStockParts' => $parts->filter(fn ($part) => $part->stock_quantity <= $part->reorder_threshold),
+            'requisitions' => PartRequisition::with(['part', 'jobCard', 'requester'])->latest()->get(),
+            'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
+            'purchaseOrders' => PurchaseOrder::with(['supplier', 'part'])->latest()->get(),
+        ]);
+    })->middleware('role:inventory_manager')->name('inventory.dashboard');
+
+    Route::patch('/inventory/requisitions/{requisition}', [RequisitionController::class, 'update'])
         ->middleware('role:inventory_manager')
-        ->name('inventory.dashboard');
+        ->name('inventory.requisitions.update');
+
+    Route::post('/inventory/purchase-orders', [PurchaseOrderController::class, 'store'])
+        ->middleware('role:inventory_manager|admin')
+        ->name('inventory.purchase-orders.store');
+
+    Route::post('/inventory/purchase-orders/{purchaseOrder}/receive', [PurchaseOrderController::class, 'receive'])
+        ->middleware('role:inventory_manager')
+        ->name('inventory.purchase-orders.receive');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
