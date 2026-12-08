@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\WorkshopAdminController;
 use App\Http\Controllers\Customer\AppointmentController;
 use App\Http\Controllers\Customer\VehicleController;
 use App\Http\Controllers\Inventory\PurchaseOrderController;
@@ -53,9 +54,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('role:customer')
         ->name('customer.vehicles.store');
 
-    Route::post('/customer/appointments', [AppointmentController::class, 'store'])
+    Route::patch('/customer/appointments/{appointment}', [AppointmentController::class, 'update'])
         ->middleware('role:customer')
-        ->name('customer.appointments.store');
+        ->name('customer.appointments.update');
+
+    Route::post('/customer/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+        ->middleware('role:customer')
+        ->name('customer.appointments.cancel');
 
     Route::get('/technician/dashboard', function () {
         $techId = Auth::id();
@@ -68,6 +73,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'parts' => Part::orderBy('name')->get(),
         ]);
     })->middleware('role:technician')->name('technician.dashboard');
+
+    Route::patch('/admin/bays/{bay}', [WorkshopAdminController::class, 'updateBay'])
+        ->middleware('role:admin')
+        ->name('admin.bays.update');
+
+    Route::patch('/admin/users/{user}/role', [WorkshopAdminController::class, 'updateUserRole'])
+        ->middleware('role:admin')
+        ->name('admin.users.role');
 
     Route::get('/admin/dashboard', function () {
         $parts = Part::all();

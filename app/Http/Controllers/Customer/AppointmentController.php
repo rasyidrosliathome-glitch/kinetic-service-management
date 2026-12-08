@@ -11,6 +11,49 @@ use Illuminate\Support\Facades\Auth;
 
 class AppointmentController extends Controller
 {
+    public function update(Request $request, Appointment $appointment): RedirectResponse
+    {
+        if ($appointment->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'scheduled_at' => ['required', 'date', 'after:now'],
+            'service_bay_id' => ['required', 'integer', 'exists:service_bays,id'],
+        ]);
+
+        $conflict = Appointment::where('service_bay_id', $validated['service_bay_id'])
+            ->where('scheduled_at', $validated['scheduled_at'])
+            ->where('id', '!=', $appointment->id)
+            ->whereNotIn('status', ['cancelled'])
+            ->exists();
+
+        if ($conflict) {
+            return back()->withErrors([
+                'scheduled_at' => 'That service bay is already booked at the new date and time.',
+            ]);
+        }
+
+        $appointment->update([
+            'service_bay_id' => $validated['service_bay_id'],
+            'scheduled_at' => $validated['scheduled_at'],
+            'status' => 'pending',
+        ]);
+
+        return back()->with('status', 'Appointment rescheduled and awaiting confirmation.');
+    }
+
+    public function cancel(Appointment $appointment): RedirectResponse
+    {
+        if ($appointment->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $appointment->update(['status' => 'cancelled']);
+
+        return back()->with('status', 'Appointment cancelled. The bay slot is now open.');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
