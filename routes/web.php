@@ -40,7 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $userId = Auth::id();
 
         return view('portals.customer', [
-            'vehicles' => Vehicle::where('user_id', $userId)->with('serviceLogs')->latest()->get(),
+            'vehicles' => Vehicle::where('user_id', $userId)->with('serviceLogs.jobCard')->latest()->get(),
             'bays' => ServiceBay::where('status', '!=', 'maintenance')->orderBy('name')->get(),
             'appointments' => Appointment::where('user_id', $userId)
                 ->with(['vehicle', 'serviceBay', 'jobCard'])
@@ -70,12 +70,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->middleware('role:technician')->name('technician.dashboard');
 
     Route::get('/admin/dashboard', function () {
+        $parts = Part::all();
+
         return view('portals.admin', [
             'appointments' => Appointment::with(['customer', 'vehicle', 'serviceBay', 'jobCard'])
                 ->latest('scheduled_at')
                 ->get(),
             'technicians' => User::role('technician')->orderBy('name')->get(),
             'jobCards' => JobCard::with(['vehicle', 'technician'])->latest()->get(),
+            'bays' => ServiceBay::orderBy('name')->get(),
+            'metrics' => [
+                'total_appointments' => Appointment::count(),
+                'active_job_cards' => JobCard::whereIn('status', ['pending', 'in_progress', 'quality_check'])->count(),
+                'completed_job_cards' => JobCard::where('status', 'completed')->count(),
+                'inventory_valuation' => $parts->sum(fn ($part) => $part->stock_quantity * $part->unit_price),
+                'low_stock_count' => $parts->filter(fn ($part) => $part->stock_quantity <= $part->reorder_threshold)->count(),
+                'pending_pos' => PurchaseOrder::where('status', 'pending_approval')->count(),
+            ],
         ]);
     })->middleware('role:admin')->name('admin.dashboard');
 

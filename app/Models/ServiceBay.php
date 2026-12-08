@@ -13,4 +13,4 @@ class ServiceBay extends Model
     {
         return $this->hasMany(Appointment::class);
     }
-}
+}   

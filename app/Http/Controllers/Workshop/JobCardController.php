@@ -71,14 +71,26 @@ class JobCardController extends Controller
             if ($validated['status'] === 'completed') {
                 $jobCard->appointment?->update(['status' => 'completed']);
 
+                $fulfilledParts = $jobCard->requisitions()
+                    ->with('part')
+                    ->where('status', 'fulfilled')
+                    ->get()
+                    ->map(fn ($req) => ($req->part?->name ?? 'Part') . ' (x' . $req->quantity_requested . ')')
+                    ->implode(', ');
+
+                $currentMileage = $jobCard->vehicle->current_mileage;
+
                 ServiceLog::firstOrCreate(
                     ['job_card_id' => $jobCard->id],
                     [
                         'vehicle_id' => $jobCard->vehicle_id,
-                        'service_mileage' => $jobCard->vehicle->current_mileage,
+                        'service_mileage' => $currentMileage,
                         'service_summary' => $jobCard->appointment?->service_type ?? 'Workshop Service',
+                        'parts_used_summary' => $fulfilledParts ?: 'Labor / inspection only',
                         'technician_remarks' => $jobCard->labor_notes,
                         'serviced_at' => now()->toDateString(),
+                        'next_service_due_date' => now()->addMonths(6)->toDateString(),
+                        'next_service_due_mileage' => $currentMileage + 10000,
                     ]
                 );
             }
