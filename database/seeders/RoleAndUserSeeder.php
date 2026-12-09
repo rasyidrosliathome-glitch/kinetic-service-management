@@ -29,8 +29,28 @@ class RoleAndUserSeeder extends Seeder
                 'role' => 'customer',
             ],
             [
+                'name' => 'Aisha Rahman',
+                'email' => 'aisha.rahman@kinetic.test',
+                'role' => 'customer',
+            ],
+            [
+                'name' => 'Darren Lim',
+                'email' => 'darren.lim@kinetic.test',
+                'role' => 'customer',
+            ],
+            [
+                'name' => 'Kavitha Nair',
+                'email' => 'kavitha.nair@kinetic.test',
+                'role' => 'customer',
+            ],
+            [
                 'name' => 'Technician Demo',
                 'email' => 'technician@kinetic.test',
+                'role' => 'technician',
+            ],
+            [
+                'name' => 'Mei Chen',
+                'email' => 'mei.chen@kinetic.test',
                 'role' => 'technician',
             ],
             [

@@ -1,16 +1,16 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Customer Portal — Vehicles, Appointments & Service Logbook
+                My Vehicles, Bookings & Service Progress
             </h2>
             <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
-                Layer 1: Vehicle Owner
+                Customer Portal
             </span>
         </div>
     </x-slot>
 
-    <div class="py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="portal-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @if (session('status'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
                 {{ session('status') }}
@@ -30,11 +30,14 @@
 
         @php
             $upcomingCount = $appointments->whereNotIn('status', ['cancelled', 'completed'])->count();
+            $activeRepairs = $appointments->filter(fn ($appointment) => $appointment->jobCard
+                && in_array($appointment->jobCard->status, ['pending', 'in_progress', 'quality_check'], true))->values();
+            $activeRepairCount = $activeRepairs->count();
             $logCount = $vehicles->sum(fn ($v) => $v->serviceLogs->count());
         @endphp
 
         {{-- Summary Strip --}}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-xs uppercase tracking-wider text-gray-500">Registered Vehicles</p>
                 <p class="text-2xl font-bold text-gray-900 mt-1">{{ $vehicles->count() }}</p>
@@ -44,10 +47,79 @@
                 <p class="text-2xl font-bold text-blue-600 mt-1">{{ $upcomingCount }}</p>
             </div>
             <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                <p class="text-xs uppercase tracking-wider text-gray-500">Active Repairs</p>
+                <p class="text-2xl font-bold text-orange-600 mt-1">{{ $activeRepairCount }}</p>
+            </div>
+            <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-xs uppercase tracking-wider text-gray-500">Service Log Entries</p>
                 <p class="text-2xl font-bold text-emerald-600 mt-1">{{ $logCount }}</p>
             </div>
         </div>
+
+        <section class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+            <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-900">My Vehicles</h3>
+                    <p class="mt-1 text-xs text-gray-500">Keep your vehicle details current for your service team.</p>
+                </div>
+            </div>
+
+            @if ($vehicles->isEmpty())
+                <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+                    Your registered vehicles will appear here.
+                </p>
+            @else
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    @foreach ($vehicles as $vehicle)
+                        <article class="flex gap-4 rounded-xl border border-slate-200 p-4">
+                            @if ($vehicle->photo_path)
+                                <img src="{{ route('vehicles.photo', $vehicle) }}" alt="Photo of {{ $vehicle->brand }} {{ $vehicle->model }}"
+                                     class="h-24 w-32 shrink-0 rounded-lg bg-slate-100 object-cover">
+                            @else
+                                <div class="flex h-24 w-32 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400" aria-label="No vehicle photo uploaded">
+                                    <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m3 13 1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13m-18 0h18m-18 0v4a1 1 0 0 0 1 1h2m15-5v4a1 1 0 0 1-1 1h-2M7 18h10m-9-7h8" />
+                                        <circle cx="7" cy="15" r="1" fill="currentColor" />
+                                        <circle cx="17" cy="15" r="1" fill="currentColor" />
+                                    </svg>
+                                </div>
+                            @endif
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate font-semibold text-slate-900">{{ $vehicle->brand }} {{ $vehicle->model }} ({{ $vehicle->year }})</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ $vehicle->registration_number }} · {{ number_format($vehicle->current_mileage) }} km</p>
+                                <form method="POST" action="{{ route('customer.vehicles.mileage.update', $vehicle) }}" class="mt-3">
+                                    @csrf
+                                    @method('PATCH')
+                                    <label for="current-mileage-{{ $vehicle->id }}" class="mb-1 block text-xs font-medium text-slate-600">
+                                        Update mileage to keep service reminders accurate
+                                    </label>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <input id="current-mileage-{{ $vehicle->id }}" type="number" name="current_mileage"
+                                               min="{{ $vehicle->current_mileage }}" required
+                                               aria-label="New mileage in kilometres for {{ $vehicle->registration_number }}"
+                                               class="w-32 rounded-lg border-slate-200 px-3 py-2 text-sm"
+                                               placeholder="New km reading">
+                                        <button type="submit" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700">
+                                            Update mileage
+                                        </button>
+                                    </div>
+                                </form>
+                                <form method="POST" action="{{ route('customer.vehicles.photo.update', $vehicle) }}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required
+                                           aria-label="Choose a photo for {{ $vehicle->registration_number }}"
+                                           class="min-w-0 max-w-full text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
+                                    <span class="text-[11px] text-slate-400">JPG, PNG, WebP · 5 MB max</span>
+                                    <button type="submit" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700">
+                                        {{ $vehicle->photo_path ? 'Replace photo' : 'Upload photo' }}
+                                    </button>
+                                </form>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {{-- Register Vehicle --}}
@@ -55,7 +127,7 @@
                 <h3 class="text-base font-semibold text-gray-900 mb-1">Register a Vehicle</h3>
                 <p class="text-xs text-gray-500 mb-4">Add your vehicle details before scheduling a service bay slot.</p>
 
-                <form method="POST" action="{{ route('customer.vehicles.store') }}" class="space-y-4">
+                <form method="POST" action="{{ route('customer.vehicles.store') }}" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Registration Number</label>
@@ -87,6 +159,13 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700">VIN / Chassis (Optional)</label>
                         <input type="text" name="vin" value="{{ old('vin') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
+                    </div>
+
+                    <div>
+                        <label for="vehicle-photo" class="block text-sm font-medium text-gray-700">Vehicle photo (optional)</label>
+                        <input id="vehicle-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp"
+                               class="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-orange-700 hover:file:bg-orange-100">
+                        <p class="mt-1 text-xs text-slate-500">JPG, PNG, or WebP. Maximum file size: 5 MB.</p>
                     </div>
 
                     <button type="submit" class="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white rounded-md text-sm font-medium">
@@ -148,6 +227,60 @@
             </div>
         </div>
 
+        <section class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+            <div class="mb-4">
+                <h3 class="text-base font-semibold text-gray-900">Repair Progress</h3>
+                <p class="mt-1 text-xs text-gray-500">Follow each job card as your service team updates its progress.</p>
+            </div>
+
+            @if ($activeRepairs->isEmpty())
+                <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+                    No active repairs yet. Once the service team assigns a job card, its progress will appear here.
+                </p>
+            @else
+                <div class="grid gap-4 md:grid-cols-2">
+                    @foreach ($activeRepairs as $repair)
+                        @php
+                            $repairStep = match ($repair->jobCard->status) {
+                                'in_progress' => 1,
+                                'quality_check' => 2,
+                                default => 0,
+                            };
+                            $repairLabel = match ($repair->jobCard->status) {
+                                'in_progress' => 'Repair in progress',
+                                'quality_check' => 'Quality check',
+                                default => 'Waiting to start',
+                            };
+                            $repairBadge = match ($repair->jobCard->status) {
+                                'in_progress' => 'bg-amber-100 text-amber-800',
+                                'quality_check' => 'bg-indigo-100 text-indigo-800',
+                                default => 'bg-slate-100 text-slate-700',
+                            };
+                        @endphp
+                        <article class="customer-repair-card">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h4 class="truncate text-sm font-semibold text-slate-900">{{ $repair->vehicle->brand }} {{ $repair->vehicle->model }}</h4>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $repair->vehicle->registration_number }} · {{ $repair->service_type }}</p>
+                                </div>
+                                <span class="customer-repair-state {{ $repairBadge }}">{{ $repairLabel }}</span>
+                            </div>
+                            <div class="mt-5 flex items-center justify-between gap-3 text-xs">
+                                <span class="font-mono font-semibold text-slate-600">{{ $repair->jobCard->job_number }}</span>
+                                <span class="text-slate-500">{{ $repairStep }} of 3 stages complete</span>
+                            </div>
+                            <div class="customer-repair-meter" role="progressbar"
+                                 aria-label="Repair progress for {{ $repair->vehicle->registration_number }}"
+                                 aria-valuemin="0" aria-valuemax="3" aria-valuenow="{{ $repairStep }}"
+                                 aria-valuetext="{{ $repairLabel }}">
+                                <span style="width: {{ $repairStep / 3 * 100 }}%"></span>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
+
         {{-- Appointments Table --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <h3 class="text-base font-semibold text-gray-900 mb-4">My Appointments</h3>
@@ -202,7 +335,8 @@
                                                     <button type="submit" class="px-2.5 py-1 bg-gray-800 text-white rounded text-xs">Reschedule</button>
                                                 </form>
 
-                                                <form method="POST" action="{{ route('customer.appointments.cancel', $appt) }}">
+                                                <form method="POST" action="{{ route('customer.appointments.cancel', $appt) }}"
+                                                      onsubmit="return confirm('Cancel this appointment?');">
                                                     @csrf
                                                     <button type="submit" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-xs">
                                                         Cancel
@@ -223,7 +357,17 @@
 
         {{-- Digital Service History Logbook --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-            <h3 class="text-base font-semibold text-gray-900 mb-4">Digital Service History Logbook & Reminders</h3>
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h3 class="text-base font-semibold text-gray-900">Digital Service History Logbook & Reminders</h3>
+                <a href="{{ route('customer.service-history.export') }}"
+                   class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                   aria-label="Download your service history as a CSV file">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+                    </svg>
+                    Download history
+                </a>
+            </div>
 
             @php $allLogs = $vehicles->flatMap(fn ($v) => $v->serviceLogs->map(fn ($l) => [$v, $l])); @endphp
 

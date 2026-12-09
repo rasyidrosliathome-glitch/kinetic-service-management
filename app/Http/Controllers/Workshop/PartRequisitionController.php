@@ -7,7 +7,6 @@ use App\Models\JobCard;
 use App\Models\PartRequisition;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class PartRequisitionController extends Controller
 {
@@ -21,15 +20,16 @@ class PartRequisitionController extends Controller
         ]);
 
         $jobCard = JobCard::findOrFail($validated['job_card_id']);
+        $user = $request->user();
 
-        if (Auth::user()->role === 'technician' && $jobCard->technician_id !== Auth::id()) {
-            return back()->withErrors(['job_card_id' => 'You can only request parts for your own assigned job cards.']);
+        if ($user->hasRole('technician') && ! $user->hasRole('admin')) {
+            abort_unless($jobCard->technician_id === $user->id, 403);
         }
 
         PartRequisition::create([
             'job_card_id' => $jobCard->id,
             'part_id' => $validated['part_id'],
-            'requested_by' => Auth::id(),
+            'requested_by' => $user->id,
             'quantity_requested' => $validated['quantity_requested'],
             'status' => 'pending',
             'remarks' => $validated['remarks'] ?? null,

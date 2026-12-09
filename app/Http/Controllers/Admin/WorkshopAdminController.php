@@ -31,4 +31,23 @@ class WorkshopAdminController extends Controller
 
         return back()->with('status', "Updated {$user->name}'s role to {$validated['role']}.");
     }
+
+    public function deleteUser(Request $request, User $user): RedirectResponse
+    {
+        if ($request->user()->is($user)) {
+            return back()->withErrors(['user' => 'You cannot delete the account you are currently using.']);
+        }
+
+        if ($user->hasRole('admin') && User::role('admin')->count() <= 1) {
+            return back()->withErrors(['user' => 'The last administrator account cannot be deleted.']);
+        }
+
+        $name = $user->name;
+
+        if (! $user->delete()) {
+            return back()->withErrors(['user' => 'The account could not be deleted. Please try again.']);
+        }
+
+        return redirect()->route('admin.dashboard')->with('status', "Deleted {$name}'s account.");
+    }
 }

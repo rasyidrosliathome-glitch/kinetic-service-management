@@ -51,6 +51,26 @@ class JobCardController extends Controller
             'labor_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $user = $request->user();
+
+        if ($user->hasRole('technician') && ! $user->hasRole('admin')) {
+            abort_unless($jobCard->technician_id === $user->id, 403);
+
+            $allowedStatuses = match ($jobCard->status) {
+                'pending' => ['pending', 'in_progress'],
+                'in_progress' => ['in_progress', 'quality_check'],
+                'quality_check' => ['quality_check', 'completed'],
+                'completed' => ['completed'],
+                default => [],
+            };
+
+            if (! in_array($validated['status'], $allowedStatuses, true)) {
+                return back()->withErrors([
+                    'status' => 'Job progress must move through each stage in order.',
+                ]);
+            }
+        }
+
         DB::transaction(function () use ($jobCard, $validated) {
             $updates = [
                 'status' => $validated['status'],

@@ -2,9 +2,13 @@
 
 use App\Http\Controllers\Admin\WorkshopAdminController;
 use App\Http\Controllers\Customer\AppointmentController;
+use App\Http\Controllers\Customer\ExportServiceHistoryController;
 use App\Http\Controllers\Customer\VehicleController;
+use App\Http\Controllers\Inventory\PartController;
 use App\Http\Controllers\Inventory\PurchaseOrderController;
 use App\Http\Controllers\Inventory\RequisitionController;
+use App\Http\Controllers\Inventory\SupplierController;
+use App\Http\Controllers\Inventory\SupplierPartQuoteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Workshop\JobCardController;
 use App\Http\Controllers\Workshop\PartRequisitionController;
@@ -37,30 +41,44 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('/customer/dashboard', function () {
-        $userId = Auth::id();
+    Route::get('/vehicles/{vehicle}/photo', [VehicleController::class, 'photo'])
+        ->name('vehicles.photo');
 
-        return view('portals.customer', [
-            'vehicles' => Vehicle::where('user_id', $userId)->with('serviceLogs.jobCard')->latest()->get(),
-            'bays' => ServiceBay::where('status', '!=', 'maintenance')->orderBy('name')->get(),
-            'appointments' => Appointment::where('user_id', $userId)
-                ->with(['vehicle', 'serviceBay', 'jobCard'])
-                ->latest('scheduled_at')
-                ->get(),
-        ]);
-    })->middleware('role:customer')->name('customer.dashboard');
+    Route::middleware('role:customer')->group(function () {
+        Route::get('/customer/service-history/export', ExportServiceHistoryController::class)
+            ->name('customer.service-history.export');
 
-    Route::post('/customer/vehicles', [VehicleController::class, 'store'])
-        ->middleware('role:customer')
-        ->name('customer.vehicles.store');
+        Route::get('/customer/dashboard', function () {
+            $userId = Auth::id();
 
-    Route::patch('/customer/appointments/{appointment}', [AppointmentController::class, 'update'])
-        ->middleware('role:customer')
-        ->name('customer.appointments.update');
+            return view('portals.customer', [
+                'vehicles' => Vehicle::where('user_id', $userId)->with('serviceLogs.jobCard')->latest()->get(),
+                'bays' => ServiceBay::where('status', '!=', 'maintenance')->orderBy('name')->get(),
+                'appointments' => Appointment::where('user_id', $userId)
+                    ->with(['vehicle', 'serviceBay', 'jobCard'])
+                    ->latest('scheduled_at')
+                    ->get(),
+            ]);
+        })->name('customer.dashboard');
 
-    Route::post('/customer/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
-        ->middleware('role:customer')
-        ->name('customer.appointments.cancel');
+        Route::post('/customer/vehicles', [VehicleController::class, 'store'])
+            ->name('customer.vehicles.store');
+
+        Route::patch('/customer/vehicles/{vehicle}/mileage', [VehicleController::class, 'updateMileage'])
+            ->name('customer.vehicles.mileage.update');
+
+        Route::post('/customer/vehicles/{vehicle}/photo', [VehicleController::class, 'updatePhoto'])
+            ->name('customer.vehicles.photo.update');
+
+        Route::post('/customer/appointments', [AppointmentController::class, 'store'])
+            ->name('customer.appointments.store');
+
+        Route::patch('/customer/appointments/{appointment}', [AppointmentController::class, 'update'])
+            ->name('customer.appointments.update');
+
+        Route::post('/customer/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+            ->name('customer.appointments.cancel');
+    });
 
     Route::get('/technician/dashboard', function () {
         $techId = Auth::id();
@@ -82,6 +100,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('role:admin')
         ->name('admin.users.role');
 
+    Route::delete('/admin/users/{user}', [WorkshopAdminController::class, 'deleteUser'])
+        ->middleware('role:admin')
+        ->name('admin.users.destroy');
+
     Route::get('/admin/dashboard', function () {
         $parts = Part::all();
 
@@ -90,8 +112,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->latest('scheduled_at')
                 ->get(),
             'technicians' => User::role('technician')->orderBy('name')->get(),
+            'users' => User::with('roles')->orderBy('name')->get(),
             'jobCards' => JobCard::with(['vehicle', 'technician'])->latest()->get(),
             'bays' => ServiceBay::orderBy('name')->get(),
+            'pendingPurchaseOrders' => PurchaseOrder::with(['supplier', 'part'])
+                ->where('status', 'pending_approval')
+                ->latest()
+                ->get(),
             'metrics' => [
                 'total_appointments' => Appointment::count(),
                 'active_job_cards' => JobCard::whereIn('status', ['pending', 'in_progress', 'quality_check'])->count(),
@@ -116,7 +143,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('workshop.requisitions.store');
 
     Route::get('/inventory/dashboard', function () {
-        $parts = Part::with('supplier')->orderBy('name')->get();
+        $parts = Part::with([
+            'supplier',
+            'supplierQuotes' => fn ($query) => $query
+                ->whereHas('supplier', fn ($supplierQuery) => $supplierQuery->where('is_active', true))
+                ->with('supplier'),
+        ])->orderBy('name')->get();
 
         return view('portals.inventory', [
             'parts' => $parts,
@@ -125,7 +157,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
             'purchaseOrders' => PurchaseOrder::with(['supplier', 'part'])->latest()->get(),
         ]);
+
     })->middleware('role:inventory_manager')->name('inventory.dashboard');
+
+    Route::get('/inventory/parts/{part}/photo', [PartController::class, 'photo'])
+        ->middleware('role:technician|inventory_manager|admin')
+        ->name('inventory.parts.photo');
+
+    Route::post('/inventory/parts/{part}/photo', [PartController::class, 'updatePhoto'])
+        ->middleware('role:inventory_manager|admin')
+        ->name('inventory.parts.photo.update');
+
+    Route::patch('/inventory/parts/{part}/preferred-supplier', [PartController::class, 'updatePreferredSupplier'])
+        ->middleware('role:inventory_manager')
+        ->name('inventory.parts.preferred-supplier.update');
+
+    Route::post('/inventory/suppliers', [SupplierController::class, 'store'])
+        ->middleware('role:inventory_manager')
+        ->name('inventory.suppliers.store');
+
+    Route::post('/inventory/supplier-quotes', [SupplierPartQuoteController::class, 'store'])
+        ->middleware('role:inventory_manager')
+        ->name('inventory.supplier-quotes.store');
 
     Route::patch('/inventory/requisitions/{requisition}', [RequisitionController::class, 'update'])
         ->middleware('role:inventory_manager')
@@ -134,6 +187,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/inventory/purchase-orders', [PurchaseOrderController::class, 'store'])
         ->middleware('role:inventory_manager|admin')
         ->name('inventory.purchase-orders.store');
+
+    Route::patch('/admin/purchase-orders/{purchaseOrder}/approve', [PurchaseOrderController::class, 'approve'])
+        ->middleware('role:admin')
+        ->name('admin.purchase-orders.approve');
 
     Route::post('/inventory/purchase-orders/{purchaseOrder}/receive', [PurchaseOrderController::class, 'receive'])
         ->middleware('role:inventory_manager')

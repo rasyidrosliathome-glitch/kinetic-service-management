@@ -8,6 +8,7 @@ use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class AppointmentController extends Controller
 {
@@ -16,6 +17,8 @@ class AppointmentController extends Controller
         if ($appointment->user_id !== Auth::id()) {
             abort(403);
         }
+
+        $this->ensureAppointmentCanBeChanged($appointment, 'rescheduled');
 
         $validated = $request->validate([
             'scheduled_at' => ['required', 'date', 'after:now'],
@@ -48,6 +51,8 @@ class AppointmentController extends Controller
         if ($appointment->user_id !== Auth::id()) {
             abort(403);
         }
+
+        $this->ensureAppointmentCanBeChanged($appointment, 'cancelled');
 
         $appointment->update(['status' => 'cancelled']);
 
@@ -94,5 +99,14 @@ class AppointmentController extends Controller
         ]);
 
         return back()->with('status', 'Appointment request submitted and waiting for confirmation.');
+    }
+
+    private function ensureAppointmentCanBeChanged(Appointment $appointment, string $action): void
+    {
+        if (! in_array($appointment->status, ['pending', 'confirmed'], true)) {
+            throw ValidationException::withMessages([
+                'appointment' => "Only pending or confirmed appointments can be {$action}.",
+            ]);
+        }
     }
 }

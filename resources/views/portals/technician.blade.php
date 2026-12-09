@@ -1,16 +1,16 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Technician Workbench — Assigned Job Cards & Part Requisitions
+                Workshop Workbench — Job Cards, Repair Progress & Parts
             </h2>
             <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
-                Layer 2: Service Technician
+                Mechanic / Technician
             </span>
         </div>
     </x-slot>
 
-    <div class="py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="portal-page technician-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @if (session('status'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
                 {{ session('status') }}
@@ -27,6 +27,58 @@
             </div>
         @endif
 
+        @php
+            $inProgressJobs = $jobCards->where('status', 'in_progress')->count();
+            $activeJobs = $jobCards->whereIn('status', ['pending', 'in_progress', 'quality_check'])->count();
+            $openRequisitions = $jobCards->sum(fn ($job) => $job->requisitions->whereIn('status', ['pending', 'approved'])->count());
+        @endphp
+
+        <section class="technician-overview">
+            <div class="technician-overview-copy">
+                <span class="technician-overview-kicker">Today's workshop overview</span>
+                <h3>Your next job, at a glance.</h3>
+                <p>Hi {{ auth()->user()->name }}, here is what is moving across your workbench.</p>
+            </div>
+            <div class="technician-overview-stats">
+                <div>
+                    <span>Active jobs</span>
+                    <strong>{{ $activeJobs }}</strong>
+                </div>
+                <div>
+                    <span>In progress</span>
+                    <strong>{{ $inProgressJobs }}</strong>
+                </div>
+                <div>
+                    <span>Open part requests</span>
+                    <strong>{{ $openRequisitions }}</strong>
+                </div>
+            </div>
+            <span class="technician-overview-mark" aria-hidden="true">K</span>
+        </section>
+
+        @php
+            $partsWithPhotos = $parts->whereNotNull('photo_path');
+        @endphp
+        @if ($partsWithPhotos->isNotEmpty())
+            <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="mb-4">
+                    <h3 class="text-sm font-semibold text-slate-900">Part photo reference</h3>
+                    <p class="mt-1 text-xs text-slate-500">A quick visual guide to the parts available for requisition.</p>
+                </div>
+                <div class="flex gap-3 overflow-x-auto pb-2">
+                    @foreach ($partsWithPhotos as $part)
+                        <article class="w-36 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                            <x-image-lightbox :src="route('inventory.parts.photo', $part)" :alt="$part->name" :caption="$part->name">
+                                <img src="{{ route('inventory.parts.photo', $part) }}" alt=""
+                                     class="h-24 w-full object-cover">
+                            </x-image-lightbox>
+                            <p class="truncate px-3 py-2 text-xs font-medium text-slate-700">{{ $part->name }}</p>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         @if ($jobCards->isEmpty())
             <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 text-sm text-gray-500">
                 No job cards assigned to you yet. Once an administrator assigns a booking, it will appear here.
@@ -41,6 +93,12 @@
                             'completed' => 'bg-emerald-100 text-emerald-800',
                             default => 'bg-gray-100 text-gray-800',
                         };
+                        $availableStatuses = match($job->status) {
+                            'pending' => ['pending', 'in_progress'],
+                            'in_progress' => ['in_progress', 'quality_check'],
+                            'quality_check' => ['quality_check', 'completed'],
+                            default => ['completed'],
+                        };
                     @endphp
 
                     <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 space-y-5">
@@ -52,10 +110,16 @@
                                         {{ str_replace('_', ' ', $job->status) }}
                                     </span>
                                 </div>
-                                <p class="text-sm text-gray-600 mt-1">
-                                    Vehicle: <strong>{{ $job->vehicle->registration_number }}</strong> ({{ $job->vehicle->brand }} {{ $job->vehicle->model }})
-                                    · Service: <strong>{{ $job->appointment?->service_type ?? 'General Service' }}</strong>
-                                </p>
+                                <div class="mt-2 flex items-center gap-3">
+                                    @if ($job->vehicle->photo_path)
+                                        <img src="{{ route('vehicles.photo', $job->vehicle) }}" alt="Photo of {{ $job->vehicle->brand }} {{ $job->vehicle->model }}"
+                                             class="h-14 w-20 rounded-lg bg-slate-100 object-cover">
+                                    @endif
+                                    <p class="text-sm text-gray-600">
+                                        Vehicle: <strong>{{ $job->vehicle->registration_number }}</strong> ({{ $job->vehicle->brand }} {{ $job->vehicle->model }})
+                                        · Service: <strong>{{ $job->appointment?->service_type ?? 'General Service' }}</strong>
+                                    </p>
+                                </div>
                             </div>
                             <div class="text-xs text-gray-500">
                                 Mileage: {{ number_format($job->vehicle->current_mileage) }} km
@@ -79,7 +143,7 @@
                                     <div>
                                         <label class="block text-xs font-medium text-gray-700">Status</label>
                                         <select name="status" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                                            @foreach (['pending', 'in_progress', 'quality_check', 'completed'] as $st)
+                                            @foreach ($availableStatuses as $st)
                                                 <option value="{{ $st }}" @selected($job->status === $st)>
                                                     {{ ucwords(str_replace('_', ' ', $st)) }}
                                                 </option>
