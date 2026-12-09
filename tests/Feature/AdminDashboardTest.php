@@ -13,7 +13,7 @@ class AdminDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_dashboard_renders_user_accounts_and_roles(): void
+    public function test_admin_dashboard_renders_user_accounts_roles_and_appointments(): void
     {
         Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
@@ -27,11 +27,27 @@ class AdminDashboardTest extends TestCase
             'email' => 'dashboard-customer@example.test',
         ]);
         $customer->assignRole('customer');
+        $vehicle = Vehicle::create([
+            'user_id' => $customer->id,
+            'registration_number' => 'DASH 1001',
+            'brand' => 'Toyota',
+            'model' => 'Corolla',
+            'year' => 2022,
+            'current_mileage' => 25000,
+        ]);
+        Appointment::create([
+            'user_id' => $customer->id,
+            'vehicle_id' => $vehicle->id,
+            'scheduled_at' => now(),
+            'service_type' => 'Dashboard brake service',
+            'status' => 'pending',
+        ]);
 
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('dashboard-customer@example.test')
+            ->assertSee('Dashboard brake service')
             ->assertSee('Delete account');
     }
 

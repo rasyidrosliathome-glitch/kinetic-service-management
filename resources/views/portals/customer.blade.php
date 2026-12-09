@@ -10,7 +10,7 @@
         </div>
     </x-slot>
 
-    <div class="portal-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="portal-page customer-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @if (session('status'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
                 {{ session('status') }}
@@ -36,21 +36,33 @@
             $logCount = $vehicles->sum(fn ($v) => $v->serviceLogs->count());
         @endphp
 
-        {{-- Summary Strip --}}
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+        <section class="portal-hero portal-hero--customer">
+            <div class="portal-hero-copy">
+                <span class="portal-hero-kicker">Your workshop, made simple</span>
+                <h3>Good to see you, {{ auth()->user()->name }}.</h3>
+                <p>Keep your vehicles in top shape. Book a visit, follow a repair, or check your service history in one place.</p>
+            </div>
+            <div class="portal-hero-note">
+                <span>Need a hand?</span>
+                <strong>Your service team is ready.</strong>
+            </div>
+            <span class="portal-hero-mark" aria-hidden="true">K</span>
+        </section>
+
+        <div class="portal-stat-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="portal-stat portal-stat--orange bg-white p-5 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-xs uppercase tracking-wider text-gray-500">Registered Vehicles</p>
                 <p class="text-2xl font-bold text-gray-900 mt-1">{{ $vehicles->count() }}</p>
             </div>
-            <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--blue bg-white p-5 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-xs uppercase tracking-wider text-gray-500">Active Appointments</p>
                 <p class="text-2xl font-bold text-blue-600 mt-1">{{ $upcomingCount }}</p>
             </div>
-            <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--orange bg-white p-5 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-xs uppercase tracking-wider text-gray-500">Active Repairs</p>
                 <p class="text-2xl font-bold text-orange-600 mt-1">{{ $activeRepairCount }}</p>
             </div>
-            <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--teal bg-white p-5 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-xs uppercase tracking-wider text-gray-500">Service Log Entries</p>
                 <p class="text-2xl font-bold text-emerald-600 mt-1">{{ $logCount }}</p>
             </div>
@@ -63,6 +75,9 @@
                     <p class="mt-1 text-xs text-gray-500">Keep your vehicle details current for your service team.</p>
                 </div>
             </div>
+            <div x-data="{ vehicleSearch: '' }">
+            <input type="search" x-model="vehicleSearch" placeholder="Search registration, make or model"
+                   aria-label="Search your vehicles" class="mb-4 w-full sm:max-w-md">
 
             @if ($vehicles->isEmpty())
                 <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
@@ -71,7 +86,8 @@
             @else
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     @foreach ($vehicles as $vehicle)
-                        <article class="flex gap-4 rounded-xl border border-slate-200 p-4">
+                        <article x-show="@js(strtolower($vehicle->registration_number.' '.$vehicle->brand.' '.$vehicle->model)).includes(vehicleSearch.trim().toLowerCase())"
+                                 class="flex gap-4 rounded-xl border border-slate-200 p-4">
                             @if ($vehicle->photo_path)
                                 <img src="{{ route('vehicles.photo', $vehicle) }}" alt="Photo of {{ $vehicle->brand }} {{ $vehicle->model }}"
                                      class="h-24 w-32 shrink-0 rounded-lg bg-slate-100 object-cover">
@@ -84,6 +100,7 @@
                                     </svg>
                                 </div>
                             @endif
+                            </div>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate font-semibold text-slate-900">{{ $vehicle->brand }} {{ $vehicle->model }} ({{ $vehicle->year }})</p>
                                 <p class="mt-1 text-xs text-slate-500">{{ $vehicle->registration_number }} · {{ number_format($vehicle->current_mileage) }} km</p>
@@ -281,9 +298,166 @@
             @endif
         </section>
 
+        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="mb-5">
+                <h3 class="text-base font-semibold text-slate-900">Service bills &amp; receipts</h3>
+                <p class="mt-1 text-xs leading-5 text-slate-500">
+                    Completed services include labor at RM {{ number_format((float) config('workshop.labor_rate_per_hour', 80), 2) }}/hour and only parts recorded as used.
+                    Card and online checkout are demo-only and will not charge you.
+                </p>
+            </div>
+
+            @if ($completedJobs->isEmpty())
+                <p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+                    A bill will appear here after your service is completed.
+                </p>
+            @else
+                <div class="space-y-4">
+                    @foreach ($completedJobs as $job)
+                        @php
+                            $payment = $job->payment;
+                            $billLines = $invoiceLines[$job->id] ?? [];
+                            $billTotal = collect($billLines)->sum('line_total');
+                        @endphp
+                        <article class="overflow-hidden rounded-xl border border-slate-200">
+                            <div class="flex flex-wrap items-start justify-between gap-3 bg-slate-50 px-4 py-3">
+                                <div>
+                                    <h4 class="font-semibold text-slate-900">{{ $job->vehicle->brand }} {{ $job->vehicle->model }}</h4>
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ $job->vehicle->registration_number }} · {{ $job->appointment?->service_type ?? 'Workshop service' }}
+                                        · Job {{ $job->job_number }}
+                                    </p>
+                                </div>
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $payment?->status === 'paid' ? 'bg-emerald-100 text-emerald-800' : ($payment ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700') }}">
+                                    {{ $payment?->status === 'paid' ? 'Paid' : ($payment ? 'Cash awaiting confirmation' : 'Payment due') }}
+                                </span>
+                            </div>
+
+                            @if ($billLines !== [])
+                                <div class="overflow-x-auto px-4 pt-3">
+                                    <table class="min-w-full text-left text-xs">
+                                        <thead class="text-[10px] uppercase tracking-wider text-slate-500">
+                                            <tr>
+                                                <th class="py-2 pr-3">Service / item used</th>
+                                                <th class="py-2 px-3 text-right">Qty / hrs</th>
+                                                <th class="py-2 px-3 text-right">Unit price</th>
+                                                <th class="py-2 pl-3 text-right">Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            @foreach ($billLines as $line)
+                                                <tr>
+                                                    <td class="py-2 pr-3 font-medium text-slate-700">{{ $line['description'] }}</td>
+                                                    <td class="py-2 px-3 text-right">{{ number_format((float) $line['quantity'], 2) }}</td>
+                                                    <td class="py-2 px-3 text-right">RM {{ number_format((float) $line['unit_price'], 2) }}</td>
+                                                    <td class="py-2 pl-3 text-right font-semibold">RM {{ number_format((float) $line['line_total'], 2) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <td colspan="3" class="py-3 text-right font-semibold text-slate-800">Total</td>
+                                                <td class="py-3 pl-3 text-right text-sm font-bold text-slate-900">RM {{ number_format($billTotal, 2) }}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            @else
+                                <p class="px-4 py-4 text-sm text-slate-500">This service has no billable labor or fulfilled parts.</p>
+                            @endif
+
+                            <div class="border-t border-slate-100 px-4 py-4">
+                                @if ($payment?->status === 'paid')
+                                    <div class="flex flex-wrap items-center justify-between gap-3">
+                                        <p class="text-xs text-slate-500">Paid by {{ $payment->method_label }} · {{ $payment->paid_at?->format('d M Y, h:i A') }}</p>
+                                        <a href="{{ route('customer.payments.receipt', $payment) }}"
+                                           class="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-700">
+                                            Download receipt
+                                        </a>
+                                    </div>
+                                @elseif ($billLines !== [])
+                                    @if ($payment)
+                                        <p class="mb-3 text-xs text-amber-800">
+                                            Cash payment recorded. Staff confirmation is required before a receipt is issued. You may select another method below.
+                                        </p>
+                                    @endif
+
+                                    <form method="POST" action="{{ route('customer.payments.store', $job) }}"
+                                          x-data="{ method: @js(old('method', $payment?->method ?? 'card')) }"
+                                          class="space-y-3">
+                                        @csrf
+                                        <p class="text-xs font-semibold text-slate-700">Choose a payment method</p>
+                                        <div class="grid gap-2 sm:grid-cols-3">
+                                            @foreach (['cash' => 'Cash at workshop', 'card' => 'Debit / credit card', 'online' => 'Online banking'] as $methodValue => $methodLabel)
+                                                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:border-orange-300 hover:bg-orange-50/50">
+                                                    <input type="radio" name="method" value="{{ $methodValue }}" x-model="method" required>
+                                                    {{ $methodLabel }}
+                                                </label>
+                                            @endforeach
+                                        </div>
+
+                                        <div x-show="method === 'card'" x-cloak>
+                                            <label class="mb-1 block text-xs font-medium text-slate-600" for="card-channel-{{ $job->id }}">Card type</label>
+                                            <select id="card-channel-{{ $job->id }}" name="channel"
+                                                    x-bind:required="method === 'card'" x-bind:disabled="method !== 'card'"
+                                                    class="w-full sm:max-w-xs">
+                                                <option value="debit">Debit card (demo)</option>
+                                                <option value="credit">Credit card (demo)</option>
+                                            </select>
+                                            <p class="mt-1 text-[11px] text-slate-500">No card number or security code is collected.</p>
+                                        </div>
+
+                                        <div x-show="method === 'online'" x-cloak>
+                                            <label class="mb-1 block text-xs font-medium text-slate-600" for="bank-channel-{{ $job->id }}">Online banking provider</label>
+                                            <select id="bank-channel-{{ $job->id }}" name="channel"
+                                                    x-bind:required="method === 'online'" x-bind:disabled="method !== 'online'"
+                                                    class="w-full sm:max-w-xs">
+                                                <option value="maybank2u">Maybank2u</option>
+                                                <option value="rhb">RHB Now</option>
+                                                <option value="cimb_clicks">CIMB Clicks</option>
+                                                <option value="bank_islam">Bank Islam</option>
+                                                <option value="public_bank">Public Bank</option>
+                                                <option value="hong_leong">Hong Leong Connect</option>
+                                                <option value="ambank">AmOnline</option>
+                                                <option value="bank_rakyat">iRakyat</option>
+                                            </select>
+                                            <p class="mt-1 text-[11px] text-amber-700">Demo only: this does not connect to your bank or transfer money.</p>
+                                        </div>
+
+                                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                            <p class="text-xs text-slate-500">Cash stays pending until staff confirms it. Card and bank choices are simulated.</p>
+                                            <button type="submit" class="rounded-lg bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700">
+                                                <span x-text="method === 'cash' ? 'Record cash payment' : 'Pay in demo checkout'"></span>
+                                            </button>
+                                        </div>
+                                    </form>
+                                @endif
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
+
         {{-- Appointments Table --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-            <h3 class="text-base font-semibold text-gray-900 mb-4">My Appointments</h3>
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-900">My Appointments</h3>
+                    <p class="mt-1 text-xs text-gray-500">Search or filter your bookings by status.</p>
+                </div>
+            </div>
+            <div x-data="{ appointmentSearch: '', appointmentStatus: 'all' }">
+            <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <input type="search" x-model="appointmentSearch" placeholder="Search vehicle, bay or service"
+                       aria-label="Search your appointments">
+                <select x-model="appointmentStatus" aria-label="Filter appointments by status">
+                    <option value="all">All statuses</option>
+                    @foreach (['pending', 'confirmed', 'in_service', 'completed', 'cancelled'] as $status)
+                        <option value="{{ $status }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</option>
+                    @endforeach
+                </select>
+            </div>
 
             @if ($appointments->isEmpty())
                 <p class="text-sm text-gray-500">No appointments booked yet.</p>
@@ -310,7 +484,7 @@
                                         default => 'bg-amber-100 text-amber-800',
                                     };
                                 @endphp
-                                <tr>
+                                <tr x-show="@js(strtolower($appt->vehicle->registration_number.' '.($appt->serviceBay?->name ?? '').' '.$appt->service_type)).includes(appointmentSearch.trim().toLowerCase()) && (appointmentStatus === 'all' || appointmentStatus === @js($appt->status))">
                                     <td class="py-3 px-3 whitespace-nowrap">{{ $appt->scheduled_at->format('d M Y, h:i A') }}</td>
                                     <td class="py-3 px-3 font-medium">{{ $appt->vehicle->registration_number }}</td>
                                     <td class="py-3 px-3">{{ $appt->serviceBay?->name ?? 'Unassigned' }}</td>
@@ -353,6 +527,7 @@
                     </table>
                 </div>
             @endif
+            </div>
         </div>
 
         {{-- Digital Service History Logbook --}}

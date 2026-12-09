@@ -2,11 +2,15 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Models\Appointment;
+use App\Models\JobCard;
 use App\Models\Part;
+use App\Models\PartRequisition;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\SupplierPartQuote;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -138,9 +142,55 @@ class SupplierWorkflowTest extends TestCase
             ->assertSee('Preferred');
 
         $this->assertStringContainsString(
-            '<option value="' . $preferredSupplier->id . '" selected>',
+            '<option value="'.$preferredSupplier->id.'" selected>',
             $response->getContent(),
         );
+    }
+
+    public function test_inventory_dashboard_renders_requisition_rows_with_search_filtering(): void
+    {
+        $inventoryManager = $this->userWithRole('inventory_manager');
+        $technician = $this->userWithRole('technician');
+        $customer = User::factory()->create();
+        $vehicle = Vehicle::create([
+            'user_id' => $customer->id,
+            'registration_number' => 'TEST 1001',
+            'brand' => 'Toyota',
+            'model' => 'Corolla',
+            'year' => 2022,
+            'current_mileage' => 25000,
+        ]);
+        $appointment = Appointment::create([
+            'user_id' => $customer->id,
+            'vehicle_id' => $vehicle->id,
+            'scheduled_at' => now(),
+            'service_type' => 'Brake inspection',
+            'status' => 'confirmed',
+        ]);
+        $jobCard = JobCard::create([
+            'job_number' => 'TEST-REQ-1001',
+            'appointment_id' => $appointment->id,
+            'vehicle_id' => $vehicle->id,
+            'technician_id' => $technician->id,
+            'status' => 'pending',
+            'labor_hours' => 0,
+        ]);
+        $part = $this->part('BRK-REQ-001');
+        PartRequisition::forceCreate([
+            'job_card_id' => $jobCard->id,
+            'part_id' => $part->id,
+            'requested_by' => $technician->id,
+            'quantity_requested' => 1,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($inventoryManager)
+            ->get(route('inventory.dashboard'))
+            ->assertOk()
+            ->assertSee('TEST-REQ-1001')
+            ->assertSee($part->name)
+            ->assertSee($technician->name)
+            ->assertSee('requisitionSearch');
     }
 
     public function test_purchase_order_requires_a_saved_quote_for_the_supplier_and_part(): void
@@ -166,7 +216,7 @@ class SupplierWorkflowTest extends TestCase
     {
         return Part::forceCreate([
             'sku' => $sku,
-            'name' => 'Test part ' . $sku,
+            'name' => 'Test part '.$sku,
             'category' => 'Test',
             'stock_quantity' => 2,
             'reorder_threshold' => 5,

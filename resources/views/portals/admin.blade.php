@@ -10,7 +10,7 @@
         </div>
     </x-slot>
 
-    <div class="portal-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="portal-page admin-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @if (session('status'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
                 {{ session('status') }}
@@ -27,29 +27,42 @@
             </div>
         @endif
 
+        <section class="portal-hero portal-hero--admin">
+            <div class="portal-hero-copy">
+                <span class="portal-hero-kicker">Workshop command centre</span>
+                <h3>Everything moving, at a glance.</h3>
+                <p>Review today’s operations, keep the bays flowing, and give your team what they need to do their best work.</p>
+            </div>
+            <div class="portal-hero-note">
+                <span>Operations overview</span>
+                <strong>{{ $metrics['active_job_cards'] }} jobs in motion</strong>
+            </div>
+            <span class="portal-hero-mark" aria-hidden="true">K</span>
+        </section>
+
         {{-- Executive Metrics --}}
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+        <div class="portal-stat-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div class="portal-stat portal-stat--blue bg-white p-4 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-[11px] uppercase text-gray-500">Appointments</p>
                 <p class="text-xl font-bold text-gray-900 mt-1">{{ $metrics['total_appointments'] }}</p>
             </div>
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--orange bg-white p-4 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-[11px] uppercase text-gray-500">Active Jobs</p>
                 <p class="text-xl font-bold text-amber-600 mt-1">{{ $metrics['active_job_cards'] }}</p>
             </div>
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--teal bg-white p-4 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-[11px] uppercase text-gray-500">Completed Jobs</p>
                 <p class="text-xl font-bold text-emerald-600 mt-1">{{ $metrics['completed_job_cards'] }}</p>
             </div>
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--blue bg-white p-4 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-[11px] uppercase text-gray-500">Stock Value</p>
                 <p class="text-xl font-bold text-gray-900 mt-1">RM {{ number_format($metrics['inventory_valuation'], 0) }}</p>
             </div>
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--rose bg-white p-4 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-[11px] uppercase text-gray-500">Low Stock</p>
                 <p class="text-xl font-bold text-rose-600 mt-1">{{ $metrics['low_stock_count'] }}</p>
             </div>
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+            <div class="portal-stat portal-stat--purple bg-white p-4 rounded-lg shadow-sm border border-gray-100">
                 <p class="text-[11px] uppercase text-gray-500">Pending POs</p>
                 <p class="text-xl font-bold text-purple-600 mt-1">{{ $metrics['pending_pos'] }}</p>
             </div>
@@ -116,9 +129,74 @@
             @endif
         </section>
 
+        <section class="rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-900">Cash payment confirmations</h3>
+                    <p class="mt-1 text-xs text-gray-500">Confirm cash received at the workshop before issuing a customer receipt.</p>
+                </div>
+                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                    {{ $pendingCashPayments->count() }} awaiting confirmation
+                </span>
+            </div>
+
+            @if ($pendingCashPayments->isEmpty())
+                <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+                    No cash payments are waiting for confirmation.
+                </p>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="px-3 py-2.5">Receipt</th>
+                                <th class="px-3 py-2.5">Customer</th>
+                                <th class="px-3 py-2.5">Vehicle / Service</th>
+                                <th class="px-3 py-2.5">Amount</th>
+                                <th class="px-3 py-2.5">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($pendingCashPayments as $payment)
+                                <tr>
+                                    <td class="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold">{{ $payment->receipt_number }}</td>
+                                    <td class="px-3 py-3">{{ $payment->customer->name }}</td>
+                                    <td class="px-3 py-3">
+                                        {{ $payment->jobCard->vehicle->registration_number }}
+                                        <span class="block text-xs text-slate-500">{{ $payment->jobCard->appointment?->service_type }}</span>
+                                    </td>
+                                    <td class="whitespace-nowrap px-3 py-3 font-semibold">RM {{ number_format((float) $payment->amount, 2) }}</td>
+                                    <td class="px-3 py-3">
+                                        <form method="POST" action="{{ route('admin.payments.confirm-cash', $payment) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
+                                                Confirm cash received
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+
         {{-- Assign Job Card from Appointment --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <h3 class="text-base font-semibold text-gray-900 mb-4">Appointments & Job Card Assignment</h3>
+            <div x-data="{ appointmentSearch: '', appointmentStatus: 'all' }">
+            <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <input type="search" x-model="appointmentSearch" placeholder="Search customer, vehicle, job or service"
+                       aria-label="Search appointments">
+                <select x-model="appointmentStatus" aria-label="Filter appointments by status">
+                    <option value="all">All statuses</option>
+                    @foreach (['pending', 'confirmed', 'in_service', 'completed', 'cancelled'] as $status)
+                        <option value="{{ $status }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</option>
+                    @endforeach
+                </select>
+            </div>
             @if ($appointments->isEmpty())
                 <p class="text-sm text-gray-500">No customer appointments yet.</p>
             @else
@@ -136,7 +214,7 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @foreach ($appointments as $appt)
-                                <tr>
+                                <tr x-show="@js(strtolower(($appt->customer?->name ?? '').' '.($appt->vehicle?->registration_number ?? '').' '.$appt->service_type.' '.($appt->jobCard?->job_number ?? ''))).includes(appointmentSearch.trim().toLowerCase()) && (appointmentStatus === 'all' || appointmentStatus === @js($appt->status))">
                                     <td class="py-2.5 px-3">{{ $appt->customer?->name }}</td>
                                     <td class="py-2.5 px-3 font-medium">
                                         <div class="flex items-center gap-2">
@@ -179,6 +257,7 @@
                     </table>
                 </div>
             @endif
+            </div>
         </div>
 
         {{-- Bays & User Roles --}}
@@ -208,11 +287,22 @@
             </div>
 
             <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-                <h3 class="text-base font-semibold text-gray-900 mb-4">User Accounts & Roles</h3>
+                <div x-data="{ userSearch: '', roleFilter: 'all' }">
+                <h3 class="text-base font-semibold text-gray-900 mb-1">User Accounts &amp; Roles</h3>
+                <p class="mb-4 text-xs text-gray-500">Search team and customer accounts, or narrow by role.</p>
+                <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                    <input type="search" x-model="userSearch" placeholder="Search name or email" aria-label="Search users">
+                    <select x-model="roleFilter" aria-label="Filter users by role">
+                        <option value="all">All roles</option>
+                        @foreach (['customer', 'technician', 'inventory_manager', 'admin'] as $roleOption)
+                            <option value="{{ $roleOption }}">{{ ucwords(str_replace('_', ' ', $roleOption)) }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="space-y-2.5">
                     @foreach ($users as $u)
                         @php $currentRole = $u->roles->first()?->name ?? 'customer'; @endphp
-                        <div x-data>
+                        <div x-data x-show="@js(strtolower($u->name.' '.$u->email)).includes(userSearch.trim().toLowerCase()) && (roleFilter === 'all' || roleFilter === @js($currentRole))">
                             <div class="account-row flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-sm">
                                 <div class="min-w-0">
                                     <p class="font-medium text-gray-900 truncate">{{ $u->name }}</p>
@@ -272,6 +362,7 @@
                             @endif
                         </div>
                     @endforeach
+                </div>
                 </div>
             </div>
         </div>

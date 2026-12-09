@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\WorkshopAdminController;
 use App\Http\Controllers\Customer\AppointmentController;
 use App\Http\Controllers\Customer\ExportServiceHistoryController;
+use App\Http\Controllers\Customer\PaymentController;
 use App\Http\Controllers\Customer\VehicleController;
 use App\Http\Controllers\Inventory\PartController;
 use App\Http\Controllers\Inventory\PurchaseOrderController;
@@ -16,11 +17,13 @@ use App\Models\Appointment;
 use App\Models\JobCard;
 use App\Models\Part;
 use App\Models\PartRequisition;
+use App\Models\Payment;
 use App\Models\PurchaseOrder;
 use App\Models\ServiceBay;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\JobCardInvoiceCalculator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -48,8 +51,33 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/customer/service-history/export', ExportServiceHistoryController::class)
             ->name('customer.service-history.export');
 
-        Route::get('/customer/dashboard', function () {
+        Route::get('/customer/dashboard', function (JobCardInvoiceCalculator $calculator) {
             $userId = Auth::id();
+            $completedJobs = JobCard::with([
+                'appointment',
+                'vehicle',
+                'technician',
+                'payment.items',
+                'requisitions.part',
+            ])
+                ->where('status', 'completed')
+                ->whereHas('appointment', fn ($query) => $query->where('user_id', $userId))
+                ->latest('completed_at')
+                ->get();
+            $invoiceLines = $completedJobs->mapWithKeys(function ($job) use ($calculator) {
+                $paymentItems = $job->payment?->items;
+                $lines = $paymentItems?->isNotEmpty()
+                    ? $paymentItems->map(fn ($item) => [
+                        'type' => $item->type,
+                        'description' => $item->description,
+                        'quantity' => (float) $item->quantity,
+                        'unit_price' => (float) $item->unit_price,
+                        'line_total' => (float) $item->line_total,
+                    ])->all()
+                    : $calculator->linesFor($job);
+
+                return [$job->id => $lines];
+            });
 
             return view('portals.customer', [
                 'vehicles' => Vehicle::where('user_id', $userId)->with('serviceLogs.jobCard')->latest()->get(),
@@ -58,8 +86,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     ->with(['vehicle', 'serviceBay', 'jobCard'])
                     ->latest('scheduled_at')
                     ->get(),
+                'completedJobs' => $completedJobs,
+                'invoiceLines' => $invoiceLines,
             ]);
         })->name('customer.dashboard');
+
+        Route::post('/customer/job-cards/{jobCard}/payments', [PaymentController::class, 'store'])
+            ->name('customer.payments.store');
+
+        Route::get('/customer/payments/{payment}/receipt', [PaymentController::class, 'receipt'])
+            ->name('customer.payments.receipt');
 
         Route::post('/customer/vehicles', [VehicleController::class, 'store'])
             ->name('customer.vehicles.store');
@@ -104,6 +140,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('role:admin')
         ->name('admin.users.destroy');
 
+    Route::patch('/admin/payments/{payment}/confirm-cash', [PaymentController::class, 'confirmCash'])
+        ->middleware('role:admin')
+        ->name('admin.payments.confirm-cash');
+
     Route::get('/admin/dashboard', function () {
         $parts = Part::all();
 
@@ -117,6 +157,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'bays' => ServiceBay::orderBy('name')->get(),
             'pendingPurchaseOrders' => PurchaseOrder::with(['supplier', 'part'])
                 ->where('status', 'pending_approval')
+                ->latest()
+                ->get(),
+            'pendingCashPayments' => Payment::with(['customer', 'jobCard.vehicle', 'jobCard.appointment'])
+                ->where('method', 'cash')
+                ->where('status', 'awaiting_cash_confirmation')
                 ->latest()
                 ->get(),
             'metrics' => [

@@ -60,6 +60,7 @@ class RequisitionController extends Controller
                 $lockedReq->update([
                     'status' => 'fulfilled',
                     'processed_by' => Auth::id(),
+                    'unit_price' => $lockedReq->unit_price ?? $part->unit_price,
                     'remarks' => $validated['remarks'] ?? $lockedReq->remarks,
                 ]);
             });

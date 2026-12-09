@@ -84,6 +84,17 @@
                 No job cards assigned to you yet. Once an administrator assigns a booking, it will appear here.
             </div>
         @else
+            <div x-data="{ jobSearch: '', jobStatus: 'all' }">
+            <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <input type="search" x-model="jobSearch" placeholder="Search job, vehicle or service"
+                       aria-label="Search assigned job cards">
+                <select x-model="jobStatus" aria-label="Filter job cards by status">
+                    <option value="all">All job statuses</option>
+                    @foreach (['pending', 'in_progress', 'quality_check', 'completed'] as $status)
+                        <option value="{{ $status }}">{{ ucwords(str_replace('_', ' ', $status)) }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="space-y-6">
                 @foreach ($jobCards as $job)
                     @php
@@ -101,7 +112,8 @@
                         };
                     @endphp
 
-                    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 space-y-5">
+                    <div x-show="@js(strtolower($job->job_number.' '.$job->vehicle->registration_number.' '.$job->vehicle->brand.' '.$job->vehicle->model.' '.($job->appointment?->service_type ?? ''))).includes(jobSearch.trim().toLowerCase()) && (jobStatus === 'all' || jobStatus === @js($job->status))"
+                         class="technician-job-card bg-white p-6 rounded-lg shadow-sm border border-gray-100 space-y-5">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
                             <div>
                                 <div class="flex items-center gap-2">
@@ -217,6 +229,7 @@
                         </div>
                     </div>
                 @endforeach
+            </div>
             </div>
         @endif
     </div>

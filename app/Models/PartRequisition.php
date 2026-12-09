@@ -7,6 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PartRequisition extends Model
 {
+    protected function casts(): array
+    {
+        return [
+            'unit_price' => 'decimal:2',
+        ];
+    }
+
     public function part(): BelongsTo
     {
         return $this->belongsTo(Part::class);

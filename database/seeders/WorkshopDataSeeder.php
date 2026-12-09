@@ -266,6 +266,26 @@ class WorkshopDataSeeder extends Seeder
             ]
         );
 
+        foreach ([
+            ['part' => 'PRT-OIL-5W30', 'quantity' => 1],
+            ['part' => 'PRT-FLT-OIL01', 'quantity' => 1],
+        ] as $usedPart) {
+            PartRequisition::firstOrCreate(
+                [
+                    'job_card_id' => $jobCards['DEMO-JOB-1001']->id,
+                    'part_id' => $parts[$usedPart['part']]->id,
+                    'requested_by' => $users['technician@kinetic.test']->id,
+                ],
+                [
+                    'quantity_requested' => $usedPart['quantity'],
+                    'status' => 'fulfilled',
+                    'processed_by' => $users['inventory@kinetic.test']->id,
+                    'unit_price' => $parts[$usedPart['part']]->unit_price,
+                    'remarks' => 'Used during the completed periodic maintenance service.',
+                ]
+            );
+        }
+
         PartRequisition::firstOrCreate(
             [
                 'job_card_id' => $jobCards['DEMO-JOB-1002']->id,

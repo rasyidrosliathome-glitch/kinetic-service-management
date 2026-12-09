@@ -43,4 +43,9 @@ class JobCard extends Model
     {
         return $this->hasOne(ServiceLog::class);
     }
+
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class);
+    }
 }

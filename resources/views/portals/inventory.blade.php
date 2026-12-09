@@ -10,7 +10,7 @@
         </div>
     </x-slot>
 
-    <div class="portal-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="portal-page inventory-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @if (session('status'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
                 {{ session('status') }}
@@ -27,6 +27,43 @@
             </div>
         @endif
 
+        @php
+            $inventoryValue = $parts->sum(fn ($part) => $part->stock_quantity * $part->unit_price);
+            $pendingRequisitions = $requisitions->where('status', 'pending')->count();
+        @endphp
+
+        <section class="portal-hero portal-hero--inventory">
+            <div class="portal-hero-copy">
+                <span class="portal-hero-kicker">Parts &amp; supply overview</span>
+                <h3>Right part. Right place. Right on time.</h3>
+                <p>Stay ahead of stock needs, support the technicians, and keep every repair moving with confidence.</p>
+            </div>
+            <div class="portal-hero-note">
+                <span>Inventory at a glance</span>
+                <strong>{{ $parts->count() }} parts across your shelves</strong>
+            </div>
+            <span class="portal-hero-mark" aria-hidden="true">K</span>
+        </section>
+
+        <div class="portal-stat-grid grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <div class="portal-stat portal-stat--blue bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                <p class="text-xs uppercase tracking-wider text-gray-500">Catalog Items</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ $parts->count() }}</p>
+            </div>
+            <div class="portal-stat portal-stat--teal bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                <p class="text-xs uppercase tracking-wider text-gray-500">Stock Valuation</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">RM {{ number_format($inventoryValue, 0) }}</p>
+            </div>
+            <div class="portal-stat portal-stat--rose bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                <p class="text-xs uppercase tracking-wider text-gray-500">Low Stock Items</p>
+                <p class="mt-1 text-2xl font-bold text-rose-600">{{ $lowStockParts->count() }}</p>
+            </div>
+            <div class="portal-stat portal-stat--orange bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                <p class="text-xs uppercase tracking-wider text-gray-500">Pending Requests</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ $pendingRequisitions }}</p>
+            </div>
+        </div>
+
         {{-- Low Stock Alert Banner --}}
         @if ($lowStockParts->isNotEmpty())
             <div class="p-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg text-sm">
@@ -39,7 +76,28 @@
 
         {{-- Spare Parts Inventory Table --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-            <h3 class="text-base font-semibold text-gray-900 mb-4">Spare Parts Inventory</h3>
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-900">Spare Parts Inventory</h3>
+                    <p class="mt-1 text-xs text-gray-500">Search by item or filter by category and stock level.</p>
+                </div>
+            </div>
+            <div x-data="{ partSearch: '', categoryFilter: 'all', stockFilter: 'all' }">
+            <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+                <input type="search" x-model="partSearch" placeholder="Search part name, SKU or supplier"
+                       aria-label="Search inventory parts">
+                <select x-model="categoryFilter" aria-label="Filter inventory by category">
+                    <option value="all">All categories</option>
+                    @foreach ($parts->pluck('category')->unique()->sort() as $category)
+                        <option value="{{ $category }}">{{ $category }}</option>
+                    @endforeach
+                </select>
+                <select x-model="stockFilter" aria-label="Filter inventory by stock">
+                    <option value="all">All stock levels</option>
+                    <option value="low">At or below reorder point</option>
+                    <option value="available">Above reorder point</option>
+                </select>
+            </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm text-left divide-y divide-gray-200">
                     <thead class="bg-gray-50 text-xs uppercase text-gray-500">
@@ -56,7 +114,8 @@
                     <tbody class="divide-y divide-gray-100">
                         @foreach ($parts as $part)
                             @php $isLow = $part->stock_quantity <= $part->reorder_threshold; @endphp
-                            <tr class="{{ $isLow ? 'bg-amber-50/40' : '' }}">
+                            <tr x-show="@js(strtolower($part->sku.' '.$part->name.' '.($part->supplier?->name ?? ''))).includes(partSearch.trim().toLowerCase()) && (categoryFilter === 'all' || categoryFilter === @js($part->category)) && (stockFilter === 'all' || (stockFilter === 'low' && {{ $isLow ? 'true' : 'false' }}) || (stockFilter === 'available' && {{ $isLow ? 'false' : 'true' }}))"
+                                class="{{ $isLow ? 'bg-amber-50/40' : '' }}">
                                 <td class="py-2.5 px-3">
                                     @if ($part->photo_path)
                                 <x-image-lightbox :src="route('inventory.parts.photo', $part)" :alt="$part->name" :caption="$part->name">
@@ -96,11 +155,26 @@
                     </tbody>
                 </table>
             </div>
+            </div>
         </div>
 
         {{-- Technician Requisitions --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-            <h3 class="text-base font-semibold text-gray-900 mb-4">Technician Part Requisitions</h3>
+            <div class="mb-4">
+                <h3 class="text-base font-semibold text-gray-900">Technician Part Requisitions</h3>
+                <p class="mt-1 text-xs text-gray-500">Find requests by job, part, technician, or approval status.</p>
+            </div>
+            <div x-data="{ requisitionSearch: '', requisitionStatus: 'all' }">
+            <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <input type="search" x-model="requisitionSearch" placeholder="Search job, part or technician"
+                       aria-label="Search requisitions">
+                <select x-model="requisitionStatus" aria-label="Filter requisitions by status">
+                    <option value="all">All request statuses</option>
+                    @foreach (['pending', 'approved', 'fulfilled', 'rejected'] as $status)
+                        <option value="{{ $status }}">{{ ucfirst($status) }}</option>
+                    @endforeach
+                </select>
+            </div>
             @if ($requisitions->isEmpty())
                 <p class="text-sm text-gray-500">No part requisitions submitted yet.</p>
             @else
@@ -118,7 +192,7 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @foreach ($requisitions as $req)
-                                <tr>
+                                <tr x-show="@js(strtolower(($req->jobCard?->job_number ?? '').' '.($req->part?->name ?? '').' '.($req->requester?->name ?? ''))).includes(requisitionSearch.trim().toLowerCase()) && (requisitionStatus === 'all' || requisitionStatus === @js($req->status))">
                                     <td class="py-2.5 px-3 font-mono text-xs">{{ $req->jobCard?->job_number }}</td>
                                     <td class="py-2.5 px-3 font-medium">{{ $req->part?->name }}</td>
                                     <td class="py-2.5 px-3">{{ $req->quantity_requested }}</td>
@@ -146,6 +220,7 @@
                     </table>
                 </div>
             @endif
+            </div>
         </div>
 
         @php

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\JobCard;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,13 +16,13 @@ class DemoDataSeederTest extends TestCase
         $this->seed();
         $this->seed();
 
-        $this->assertDatabaseCount('users', 8);
-        $this->assertDatabaseCount('vehicles', 5);
-        $this->assertDatabaseCount('appointments', 5);
-        $this->assertDatabaseCount('job_cards', 4);
-        $this->assertDatabaseCount('service_logs', 1);
-        $this->assertDatabaseCount('parts', 8);
-        $this->assertDatabaseCount('part_requisitions', 2);
+        $this->assertDatabaseCount('users', 21);
+        $this->assertDatabaseCount('vehicles', 55);
+        $this->assertDatabaseCount('appointments', 55);
+        $this->assertDatabaseCount('job_cards', 44);
+        $this->assertDatabaseCount('service_logs', 21);
+        $this->assertDatabaseCount('parts', 58);
+        $this->assertDatabaseCount('part_requisitions', 34);
         $this->assertDatabaseCount('purchase_orders', 2);
         $this->assertDatabaseCount('suppliers', 3);
         $this->assertDatabaseCount('service_bays', 5);
@@ -31,6 +32,11 @@ class DemoDataSeederTest extends TestCase
     {
         $this->seed();
         $technician = User::where('email', 'technician@kinetic.test')->firstOrFail();
+        $activeJobs = JobCard::where('technician_id', $technician->id)
+            ->whereIn('status', ['pending', 'in_progress', 'quality_check'])
+            ->count();
+
+        $this->assertGreaterThan(1, $activeJobs);
 
         $this->actingAs($technician)
             ->get(route('technician.dashboard'))
