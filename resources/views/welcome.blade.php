@@ -212,7 +212,7 @@
                                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M5 19.5V5.8a1.8 1.8 0 0 1 1.8-1.8h7.6L19 8.6v10.9a1.8 1.8 0 0 1-1.8 1.8H6.8A1.8 1.8 0 0 1 5 19.5Z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M14 4v5h5m-10 4h6m-6 4h6" /></svg>
                             </span>
                             <h3 class="mt-6 text-lg font-semibold text-slate-950">Mechanics know what's next</h3>
-                            <p class="mt-3 text-sm leading-6 text-slate-600">Technicians work from assigned job cards, record repair stages, and request parts when work needs them.</p>
+                            <p class="mt-3 text-sm leading-6 text-slate-600">Mechanics work from assigned job cards, record repair stages, and request parts when work needs them.</p>
                         </article>
                         <article class="landing-feature-card rounded-3xl border border-slate-200 bg-slate-50 p-7">
                             <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
@@ -246,14 +246,14 @@
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-sm font-bold text-orange-300">02</span>
                             <div>
                                 <h3 class="font-semibold text-slate-950">Service team assigns the repair</h3>
-                                <p class="mt-1.5 text-sm leading-6 text-slate-600">An administrator assigns a job card to a technician, who records diagnosis and moves work through repair stages.</p>
+                                <p class="mt-1.5 text-sm leading-6 text-slate-600">An administrator assigns a job card to a mechanic, who records diagnosis and moves work through repair stages.</p>
                             </div>
                         </article>
                         <article class="landing-step-card flex gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-sm font-bold text-orange-300">03</span>
                             <div>
                                 <h3 class="font-semibold text-slate-950">Everyone follows the progress</h3>
-                                <p class="mt-1.5 text-sm leading-6 text-slate-600">Technicians request parts, inventory tracks stock, customers follow repair status, and admins oversee service operations.</p>
+                                <p class="mt-1.5 text-sm leading-6 text-slate-600">Mechanics request parts, inventory tracks stock, customers follow repair status, and admins oversee service operations.</p>
                             </div>
                         </article>
                     </div>
@@ -344,7 +344,7 @@
                                 <span class="landing-faq-toggle" aria-hidden="true">+</span>
                             </summary>
                             <div class="landing-faq-answer">
-                                <p>Kinetic has dedicated views for customers, technicians, inventory teams, and administrators.</p>
+                                <p>Kinetic has dedicated views for customers, mechanics, inventory teams, and administrators.</p>
                             </div>
                         </details>
                     </div>
@@ -367,6 +367,15 @@
                                 <a href="{{ route('login') }}" class="kinetic-button-secondary">Sign in</a>
                             @endauth
                         </div>
+                    </div>
+                    <div class="relative mt-10 flex flex-col gap-4 border-t border-white/15 pt-7 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h3 class="text-lg font-semibold">Want to work with us?</h3>
+                            <p class="mt-1 text-sm text-white/75">Apply to join our mechanic or inventory team.</p>
+                        </div>
+                        <a href="{{ route('staff-applications.create') }}" class="kinetic-button-secondary !rounded-full !px-5">
+                            Apply here <span aria-hidden="true">→</span>
+                        </a>
                     </div>
                 </div>
             </section>

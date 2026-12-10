@@ -24,8 +24,12 @@ class WorkshopAdminController extends Controller
     public function updateUserRole(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'role' => ['required', 'in:customer,technician,inventory_manager,admin'],
+            'role' => ['required', 'in:customer,mechanic,inventory_manager,admin'],
         ]);
+
+        if ($user->hasRole('customer') && $validated['role'] !== 'customer') {
+            return back()->withErrors(['role' => 'Customer accounts keep the customer role and cannot be changed to a staff role.']);
+        }
 
         $user->syncRoles([$validated['role']]);
 

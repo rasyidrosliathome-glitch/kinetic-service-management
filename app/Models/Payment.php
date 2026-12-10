@@ -38,7 +38,7 @@ class Payment extends Model
         return match ($this->method) {
             'cash' => 'Cash',
             'card' => ucfirst($this->channel ?? 'Card').' card',
-            'online' => 'Online - '.match ($this->channel) {
+            'online' => 'Bank transfer - '.match ($this->channel) {
                 'maybank2u' => 'Maybank2u',
                 'rhb' => 'RHB',
                 'cimb_clicks' => 'CIMB Clicks',

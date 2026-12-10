@@ -17,6 +17,7 @@ class AppointmentManagementTest extends TestCase
     public function test_customer_can_reschedule_a_pending_appointment(): void
     {
         $customer = $this->userWithRole('customer');
+        $admin = $this->userWithRole('admin');
         $appointment = $this->appointmentFor($customer);
         $rescheduledAt = now()->addDays(3)->startOfHour();
 
@@ -33,6 +34,10 @@ class AppointmentManagementTest extends TestCase
             'status' => 'pending',
             'scheduled_at' => $rescheduledAt->toDateTimeString(),
         ]);
+        $this->assertSame(
+            'Appointment rescheduled',
+            $admin->notifications()->firstOrFail()->data['title'],
+        );
     }
 
     public function test_customer_cannot_reschedule_an_appointment_that_is_already_in_service(): void

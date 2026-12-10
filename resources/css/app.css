@@ -79,6 +79,146 @@
     pointer-events: none;
 }
 
+.workspace-shell {
+    min-height: calc(100vh - 4.5rem);
+}
+
+.workspace-content {
+    display: flex;
+    min-height: calc(100vh - 4.5rem);
+    flex-direction: column;
+}
+
+.workspace-sidebar {
+    border-color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.96);
+}
+
+.workspace-sidebar-desktop {
+    position: sticky;
+    top: 4.5rem;
+    width: 15.5rem;
+    height: calc(100vh - 4.5rem);
+    flex: 0 0 15.5rem;
+    border-right: 1px solid #e2e8f0;
+    box-shadow: 8px 0 28px -26px rgba(15, 23, 42, 0.45);
+}
+
+.workspace-sidebar-heading {
+    padding: 1.5rem 1.25rem 1rem;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.workspace-sidebar-menu {
+    padding: 1rem 0.75rem;
+}
+
+.workspace-sidebar-link {
+    display: flex;
+    min-height: 2.65rem;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    transition: color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.workspace-sidebar-link:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    transform: translateX(2px);
+}
+
+.workspace-sidebar-link:focus-visible {
+    outline: 2px solid #f97316;
+    outline-offset: 2px;
+}
+
+.workspace-sidebar-link--active,
+.workspace-sidebar-link--active:hover {
+    background: #fff3e8;
+    color: #9a3412;
+}
+
+.workspace-sidebar-indicator {
+    width: 0.45rem;
+    height: 0.45rem;
+    flex: 0 0 0.45rem;
+    border-radius: 9999px;
+    background: #cbd5e1;
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.workspace-sidebar-link--active .workspace-sidebar-indicator {
+    background: #f97316;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
+}
+
+.workspace-sidebar-account {
+    display: grid;
+    gap: 0.45rem;
+    border-top: 1px solid #eef2f7;
+    padding: 1rem;
+}
+
+.workspace-sidebar-account-link {
+    display: block;
+    width: 100%;
+    border-radius: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.workspace-sidebar-account-link:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.workspace-sidebar-signout {
+    color: #be123c;
+}
+
+.workspace-sidebar-signout:hover {
+    background: #fff1f2;
+    color: #9f1239;
+}
+
+.workspace-sidebar-overlay {
+    position: fixed;
+    inset: 4.5rem 0 0;
+    z-index: 50;
+}
+
+.workspace-sidebar-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(2px);
+}
+
+.workspace-sidebar-mobile-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(88vw, 21rem);
+    height: 100%;
+    box-shadow: 22px 0 50px -28px rgba(15, 23, 42, 0.55);
+}
+
+.workspace-anchor {
+    scroll-margin-top: 6rem;
+}
+
 .workspace-header {
     background: linear-gradient(105deg, rgba(255, 255, 255, 0.96), rgba(239, 248, 249, 0.94));
     backdrop-filter: blur(14px);
@@ -1008,7 +1148,7 @@
     color: #94a3b8;
 }
 
-.technician-overview {
+.mechanic-overview {
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 0.95fr) minmax(24rem, 1.05fr);
@@ -1026,13 +1166,13 @@
     color: #ffffff;
 }
 
-.technician-overview-copy,
-.technician-overview-stats {
+.mechanic-overview-copy,
+.mechanic-overview-stats {
     position: relative;
     z-index: 1;
 }
 
-.technician-overview-kicker {
+.mechanic-overview-kicker {
     color: #fdba74;
     font-size: 0.68rem;
     font-weight: 800;
@@ -1040,7 +1180,7 @@
     text-transform: uppercase;
 }
 
-.technician-overview-copy h3 {
+.mechanic-overview-copy h3 {
     margin-top: 0.65rem;
     color: #ffffff;
     font-size: clamp(1.4rem, 2.2vw, 2rem);
@@ -1049,20 +1189,20 @@
     line-height: 1.15;
 }
 
-.technician-overview-copy p {
+.mechanic-overview-copy p {
     margin-top: 0.65rem;
     color: #cbd5e1;
     font-size: 0.9rem;
     line-height: 1.6;
 }
 
-.technician-overview-stats {
+.mechanic-overview-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.75rem;
 }
 
-.technician-overview-stats div {
+.mechanic-overview-stats div {
     min-width: 0;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 1rem;
@@ -1071,19 +1211,19 @@
     backdrop-filter: blur(10px);
 }
 
-.technician-overview-stats span,
-.technician-overview-stats strong {
+.mechanic-overview-stats span,
+.mechanic-overview-stats strong {
     display: block;
 }
 
-.technician-overview-stats span {
+.mechanic-overview-stats span {
     color: #cbd5e1;
     font-size: 0.68rem;
     font-weight: 600;
     line-height: 1.4;
 }
 
-.technician-overview-stats strong {
+.mechanic-overview-stats strong {
     margin-top: 0.35rem;
     color: #ffffff;
     font-size: 1.65rem;
@@ -1091,7 +1231,7 @@
     letter-spacing: -0.04em;
 }
 
-.technician-overview-mark {
+.mechanic-overview-mark {
     position: absolute;
     right: 1.25rem;
     bottom: -5.5rem;
@@ -1195,13 +1335,13 @@
 }
 
 @media (max-width: 760px) {
-    .technician-overview {
+    .mechanic-overview {
         grid-template-columns: 1fr;
         gap: 1.25rem;
         padding: 1.5rem;
     }
 
-    .technician-overview-stats div {
+    .mechanic-overview-stats div {
         padding: 0.8rem;
     }
 }
@@ -1244,6 +1384,13 @@
         radial-gradient(ellipse at 92% 0%, rgba(167, 139, 250, 0.24), transparent 22rem),
         radial-gradient(ellipse at 7% 100%, rgba(45, 212, 191, 0.18), transparent 24rem),
         linear-gradient(115deg, #11142a, #242c4b 62%, #174448);
+}
+
+.portal-hero--activity {
+    background:
+        radial-gradient(ellipse at 92% 5%, rgba(251, 191, 36, 0.2), transparent 22rem),
+        radial-gradient(ellipse at 8% 100%, rgba(45, 212, 191, 0.18), transparent 24rem),
+        linear-gradient(115deg, #13233e, #1d3858 62%, #16424a);
 }
 
 .portal-hero-copy,
@@ -1302,7 +1449,7 @@
 
 .portal-hero-note strong {
     color: #ffffff;
-    font-size: 0.95rem;
+    font-size: 1.05rem;
     line-height: 1.4;
 }
 
@@ -1319,15 +1466,23 @@
 
 .portal-stat {
     position: relative;
+    display: flex;
+    min-height: 9.75rem;
     overflow: hidden;
     border-radius: 1rem !important;
-    padding: 1.15rem !important;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 1.3rem 1.35rem 1.15rem 1.55rem !important;
+    background:
+        radial-gradient(ellipse at 100% 0%, rgba(241, 245, 249, 0.8), transparent 58%),
+        linear-gradient(145deg, #ffffff 0%, #fbfdff 100%);
 }
 
 .portal-stat::before {
     position: absolute;
     inset: 0 auto 0 0;
-    width: 3px;
+    width: 4px;
     background: #f97316;
     content: "";
 }
@@ -1348,12 +1503,43 @@
     background: #8b5cf6;
 }
 
-.portal-stat > p:first-child {
+.portal-stat-label {
+    color: #64748b;
+    font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
 }
 
-.technician-job-card {
+.portal-stat-value {
+    font-size: clamp(2.1rem, 3vw, 2.55rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+}
+
+.portal-stat-hint {
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+@media (max-width: 640px) {
+    .portal-stat {
+        min-height: 9rem;
+        padding: 1.1rem 1.2rem 1rem 1.4rem !important;
+    }
+
+    .portal-stat-value {
+        font-size: clamp(2rem, 10vw, 2.4rem);
+    }
+}
+
+.mechanic-job-card {
     border-radius: 1.15rem !important;
 }
 

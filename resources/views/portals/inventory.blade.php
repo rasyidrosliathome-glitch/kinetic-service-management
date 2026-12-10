@@ -5,28 +5,12 @@
                 Workshop Inventory — Parts, Stock & Requisitions
             </h2>
             <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">
-                Inventory Manager
+                Inventory Assistant
             </span>
         </div>
     </x-slot>
 
-    <div class="portal-page inventory-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-        @if (session('status'))
-            <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-sm">
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
+    <div id="inventory-overview" class="portal-page inventory-page workspace-anchor py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @php
             $inventoryValue = $parts->sum(fn ($part) => $part->stock_quantity * $part->unit_price);
             $pendingRequisitions = $requisitions->where('status', 'pending')->count();
@@ -36,7 +20,7 @@
             <div class="portal-hero-copy">
                 <span class="portal-hero-kicker">Parts &amp; supply overview</span>
                 <h3>Right part. Right place. Right on time.</h3>
-                <p>Stay ahead of stock needs, support the technicians, and keep every repair moving with confidence.</p>
+                <p>Stay ahead of stock needs, support the mechanics, and keep every repair moving with confidence.</p>
             </div>
             <div class="portal-hero-note">
                 <span>Inventory at a glance</span>
@@ -45,37 +29,46 @@
             <span class="portal-hero-mark" aria-hidden="true">K</span>
         </section>
 
-        <div class="portal-stat-grid grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <div class="portal-stat portal-stat--blue bg-white p-5 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-xs uppercase tracking-wider text-gray-500">Catalog Items</p>
-                <p class="mt-1 text-2xl font-bold text-slate-900">{{ $parts->count() }}</p>
+        <div class="dashboard-metrics-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="portal-stat portal-stat--blue bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Catalog Items</p>
+                <p class="portal-stat-value text-blue-700">{{ $parts->count() }}</p>
+                <p class="portal-stat-hint">Parts in your catalog</p>
             </div>
-            <div class="portal-stat portal-stat--teal bg-white p-5 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-xs uppercase tracking-wider text-gray-500">Stock Valuation</p>
-                <p class="mt-1 text-2xl font-bold text-slate-900">RM {{ number_format($inventoryValue, 0) }}</p>
+            <div class="portal-stat portal-stat--teal bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Stock Valuation</p>
+                <p class="portal-stat-value text-teal-800">RM {{ number_format($inventoryValue, 0) }}</p>
+                <p class="portal-stat-hint">Current on-hand stock value</p>
             </div>
-            <div class="portal-stat portal-stat--rose bg-white p-5 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-xs uppercase tracking-wider text-gray-500">Low Stock Items</p>
-                <p class="mt-1 text-2xl font-bold text-rose-600">{{ $lowStockParts->count() }}</p>
+            <div class="portal-stat portal-stat--rose bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Low Stock Items</p>
+                <p class="portal-stat-value text-rose-700">{{ $lowStockParts->count() }}</p>
+                <p class="portal-stat-hint">Need attention or replenishment</p>
             </div>
-            <div class="portal-stat portal-stat--orange bg-white p-5 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-xs uppercase tracking-wider text-gray-500">Pending Requests</p>
-                <p class="mt-1 text-2xl font-bold text-slate-900">{{ $pendingRequisitions }}</p>
+            <div class="portal-stat portal-stat--orange bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Pending Requests</p>
+                <p class="portal-stat-value text-orange-700">{{ $pendingRequisitions }}</p>
+                <p class="portal-stat-hint">Waiting for inventory review</p>
             </div>
         </div>
 
         {{-- Low Stock Alert Banner --}}
         @if ($lowStockParts->isNotEmpty())
             <div class="p-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg text-sm">
-                <p class="font-semibold">Low Stock Alert ({{ $lowStockParts->count() }} {{ \Illuminate\Support\Str::plural('item', $lowStockParts->count()) }} at or below reorder threshold):</p>
-                <p class="text-xs mt-1">
-                    {{ $lowStockParts->map(fn ($p) => "{$p->name} ({$p->stock_quantity}/{$p->reorder_threshold})")->implode(' · ') }}
-                </p>
+                <p class="font-bold text-base">Low stock · {{ $lowStockParts->count() }} {{ \Illuminate\Support\Str::plural('item', $lowStockParts->count()) }} need attention</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @foreach ($lowStockParts as $part)
+                        <span class="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-white/80 px-3 py-2 text-sm text-amber-950">
+                            <span class="font-semibold">{{ $part->name }}</span>
+                            <span class="rounded-md bg-amber-100 px-2 py-0.5 font-bold tabular-nums">{{ $part->stock_quantity }} / {{ $part->reorder_threshold }}</span>
+                        </span>
+                    @endforeach
+                </div>
             </div>
         @endif
 
         {{-- Spare Parts Inventory Table --}}
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        <div id="inventory-parts" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h3 class="text-base font-semibold text-gray-900">Spare Parts Inventory</h3>
@@ -144,7 +137,7 @@
                                 <td class="py-2.5 px-3 font-medium">{{ $part->name }}</td>
                                 <td class="py-2.5 px-3 text-gray-600">{{ $part->supplier?->name ?? '—' }}</td>
                                 <td class="py-2.5 px-3">
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ $isLow ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
+                                    <span class="inline-flex min-w-12 justify-center rounded-full px-3 py-1 text-sm font-bold tabular-nums {{ $isLow ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
                                         {{ $part->stock_quantity }}
                                     </span>
                                 </td>
@@ -158,15 +151,15 @@
             </div>
         </div>
 
-        {{-- Technician Requisitions --}}
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        {{-- Mechanic Requisitions --}}
+        <div id="inventory-requisitions" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <div class="mb-4">
-                <h3 class="text-base font-semibold text-gray-900">Technician Part Requisitions</h3>
-                <p class="mt-1 text-xs text-gray-500">Find requests by job, part, technician, or approval status.</p>
+                <h3 class="text-base font-semibold text-gray-900">Mechanic Part Requisitions</h3>
+                <p class="mt-1 text-xs text-gray-500">Find requests by job, part, mechanic, or approval status.</p>
             </div>
             <div x-data="{ requisitionSearch: '', requisitionStatus: 'all' }">
             <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-                <input type="search" x-model="requisitionSearch" placeholder="Search job, part or technician"
+                <input type="search" x-model="requisitionSearch" placeholder="Search job, part or mechanic"
                        aria-label="Search requisitions">
                 <select x-model="requisitionStatus" aria-label="Filter requisitions by status">
                     <option value="all">All request statuses</option>
@@ -195,7 +188,7 @@
                                 <tr x-show="@js(strtolower(($req->jobCard?->job_number ?? '').' '.($req->part?->name ?? '').' '.($req->requester?->name ?? ''))).includes(requisitionSearch.trim().toLowerCase()) && (requisitionStatus === 'all' || requisitionStatus === @js($req->status))">
                                     <td class="py-2.5 px-3 font-mono text-xs">{{ $req->jobCard?->job_number }}</td>
                                     <td class="py-2.5 px-3 font-medium">{{ $req->part?->name }}</td>
-                                    <td class="py-2.5 px-3">{{ $req->quantity_requested }}</td>
+                                    <td class="py-2.5 px-3 text-base font-bold tabular-nums text-slate-900">{{ $req->quantity_requested }}</td>
                                     <td class="py-2.5 px-3">{{ $req->requester?->name }}</td>
                                     <td class="py-2.5 px-3 uppercase text-xs font-semibold">{{ $req->status }}</td>
                                     <td class="py-2.5 px-3">
@@ -244,7 +237,7 @@
 
         {{-- Supplier Management --}}
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section class="rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+            <section id="inventory-vendors" class="workspace-anchor rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
                 <h3 class="text-base font-semibold text-gray-900">Add an Approved Vendor</h3>
                 <p class="mt-1 text-xs text-gray-500">Register a vendor after your team has agreed to work with them.</p>
                 <form method="POST" action="{{ route('inventory.suppliers.store') }}" class="mt-4 space-y-3">
@@ -282,7 +275,7 @@
                 </form>
             </section>
 
-            <section class="rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+            <section id="inventory-quotes" class="workspace-anchor rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
                 <h3 class="text-base font-semibold text-gray-900">Save or Update a Vendor Quote</h3>
                 <p class="mt-1 text-xs text-gray-500">Record the agreed unit price and delivery lead time for a part.</p>
                 <form method="POST" action="{{ route('inventory.supplier-quotes.store') }}" class="mt-4 space-y-3">
@@ -330,7 +323,7 @@
         </div>
 
         {{-- Purchase Orders --}}
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div id="inventory-purchase-orders" class="workspace-anchor grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section class="rounded-lg border border-gray-100 bg-white p-6 shadow-sm"
                      x-data="{
                         parts: @js($purchaseOrderPartOptions),

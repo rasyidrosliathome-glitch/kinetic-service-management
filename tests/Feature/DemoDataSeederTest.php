@@ -28,18 +28,18 @@ class DemoDataSeederTest extends TestCase
         $this->assertDatabaseCount('service_bays', 5);
     }
 
-    public function test_seeded_technician_can_render_the_workbench(): void
+    public function test_seeded_mechanic_can_render_the_workbench(): void
     {
         $this->seed();
-        $technician = User::where('email', 'technician@kinetic.test')->firstOrFail();
-        $activeJobs = JobCard::where('technician_id', $technician->id)
+        $mechanic = User::where('email', 'mechanic@kinetic.test')->firstOrFail();
+        $activeJobs = JobCard::where('mechanic_id', $mechanic->id)
             ->whereIn('status', ['pending', 'in_progress', 'quality_check'])
             ->count();
 
         $this->assertGreaterThan(1, $activeJobs);
 
-        $this->actingAs($technician)
-            ->get(route('technician.dashboard'))
+        $this->actingAs($mechanic)
+            ->get(route('mechanic.dashboard'))
             ->assertOk()
             ->assertSee('DEMO-JOB-1001');
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Inventory;
 use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrder;
 use App\Models\SupplierPartQuote;
+use App\Services\WorkspaceActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +42,7 @@ class PurchaseOrderController extends Controller
 
         $totalCost = round((float) $quote->unit_price * $validated['quantity_ordered'], 2);
 
-        PurchaseOrder::create([
+        $purchaseOrder = PurchaseOrder::create([
             'po_number' => 'PO-' . strtoupper(Str::random(6)),
             'supplier_id' => $quote->supplier_id,
             'part_id' => $quote->part_id,
@@ -52,6 +53,15 @@ class PurchaseOrderController extends Controller
             'status' => 'pending_approval',
             'expected_delivery_at' => $validated['expected_delivery_at'] ?? null,
         ]);
+
+        app(WorkspaceActivity::class)->notifyRole(
+            'admin',
+            'Purchase order awaiting approval',
+            $purchaseOrder->po_number.' is ready for review.',
+            route('admin.dashboard', [], false).'#admin-purchase-approvals',
+            'inventory',
+            Auth::id(),
+        );
 
         return back()->with('status', 'Purchase order created.');
     }
@@ -96,6 +106,15 @@ class PurchaseOrderController extends Controller
                 'approved_by' => Auth::id(),
             ]);
         });
+
+        app(WorkspaceActivity::class)->notifyRole(
+            'inventory_manager',
+            'Purchase order approved',
+            $purchaseOrder->po_number.' was approved and can be received when it arrives.',
+            route('inventory.dashboard', [], false).'#inventory-purchase-orders',
+            'inventory',
+            Auth::id(),
+        );
 
         return back()->with('status', "Purchase order {$purchaseOrder->po_number} approved.");
     }

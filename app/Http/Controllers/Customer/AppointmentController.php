@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Vehicle;
+use App\Services\WorkspaceActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -43,10 +44,18 @@ class AppointmentController extends Controller
             'status' => 'pending',
         ]);
 
+        app(WorkspaceActivity::class)->notifyRole(
+            'admin',
+            'Appointment rescheduled',
+            $request->user()->name.' rescheduled '.$appointment->service_type.'.',
+            route('admin.dashboard', [], false).'#admin-appointments',
+            'appointments',
+        );
+
         return back()->with('status', 'Appointment rescheduled and awaiting confirmation.');
     }
 
-    public function cancel(Appointment $appointment): RedirectResponse
+    public function cancel(Request $request, Appointment $appointment): RedirectResponse
     {
         if ($appointment->user_id !== Auth::id()) {
             abort(403);
@@ -55,6 +64,14 @@ class AppointmentController extends Controller
         $this->ensureAppointmentCanBeChanged($appointment, 'cancelled');
 
         $appointment->update(['status' => 'cancelled']);
+
+        app(WorkspaceActivity::class)->notifyRole(
+            'admin',
+            'Appointment cancelled',
+            $request->user()->name.' cancelled '.$appointment->service_type.'.',
+            route('admin.dashboard', [], false).'#admin-appointments',
+            'appointments',
+        );
 
         return back()->with('status', 'Appointment cancelled. The bay slot is now open.');
     }
@@ -88,7 +105,7 @@ class AppointmentController extends Controller
             ])->withInput();
         }
 
-        Appointment::create([
+        $appointment = Appointment::create([
             'user_id' => Auth::id(),
             'vehicle_id' => $validated['vehicle_id'],
             'service_bay_id' => $validated['service_bay_id'],
@@ -97,6 +114,14 @@ class AppointmentController extends Controller
             'notes' => $validated['notes'] ?? null,
             'status' => 'pending',
         ]);
+
+        app(WorkspaceActivity::class)->notifyRole(
+            'admin',
+            'New appointment request',
+            $request->user()->name.' requested '.$appointment->service_type.'.',
+            route('admin.dashboard', [], false).'#admin-appointments',
+            'appointments',
+        );
 
         return back()->with('status', 'Appointment request submitted and waiting for confirmation.');
     }

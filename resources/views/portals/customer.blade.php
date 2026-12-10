@@ -10,24 +10,7 @@
         </div>
     </x-slot>
 
-    <div class="portal-page customer-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-        @if (session('status'))
-            <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-sm">
-                <p class="font-semibold mb-1">Please fix the following issues:</p>
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
+    <div id="customer-overview" class="portal-page customer-page workspace-anchor py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         @php
             $upcomingCount = $appointments->whereNotIn('status', ['cancelled', 'completed'])->count();
             $activeRepairs = $appointments->filter(fn ($appointment) => $appointment->jobCard
@@ -68,7 +51,7 @@
             </div>
         </div>
 
-        <section class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        <section id="customer-vehicles" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
                 <div>
                     <h3 class="text-base font-semibold text-gray-900">My Vehicles</h3>
@@ -87,12 +70,16 @@
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     @foreach ($vehicles as $vehicle)
                         <article x-show="@js(strtolower($vehicle->registration_number.' '.$vehicle->brand.' '.$vehicle->model)).includes(vehicleSearch.trim().toLowerCase())"
-                                 class="flex gap-4 rounded-xl border border-slate-200 p-4">
+                                 class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-orange-200 hover:shadow-md sm:grid-cols-[11rem_minmax(0,1fr)]">
                             @if ($vehicle->photo_path)
-                                <img src="{{ route('vehicles.photo', $vehicle) }}" alt="Photo of {{ $vehicle->brand }} {{ $vehicle->model }}"
-                                     class="h-24 w-32 shrink-0 rounded-lg bg-slate-100 object-cover">
+                                <x-image-lightbox :src="route('vehicles.photo', $vehicle)"
+                                                  :alt="'Photo of '.$vehicle->brand.' '.$vehicle->model"
+                                                  :caption="$vehicle->brand.' '.$vehicle->model.' · '.$vehicle->registration_number">
+                                    <img src="{{ route('vehicles.photo', $vehicle) }}" alt=""
+                                         class="h-40 w-full rounded-xl bg-slate-100 object-cover sm:h-full sm:min-h-40">
+                                </x-image-lightbox>
                             @else
-                                <div class="flex h-24 w-32 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400" aria-label="No vehicle photo uploaded">
+                                <div class="flex h-40 w-full items-center justify-center rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400 sm:min-h-40" aria-label="No vehicle photo uploaded">
                                     <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m3 13 1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13m-18 0h18m-18 0v4a1 1 0 0 0 1 1h2m15-5v4a1 1 0 0 1-1 1h-2M7 18h10m-9-7h8" />
                                         <circle cx="7" cy="15" r="1" fill="currentColor" />
@@ -100,10 +87,20 @@
                                     </svg>
                                 </div>
                             @endif
-                            </div>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate font-semibold text-slate-900">{{ $vehicle->brand }} {{ $vehicle->model }} ({{ $vehicle->year }})</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ $vehicle->registration_number }} · {{ number_format($vehicle->current_mileage) }} km</p>
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <h4 class="text-lg font-bold tracking-tight text-slate-900">{{ $vehicle->brand }} {{ $vehicle->model }}</h4>
+                                        <p class="mt-1 text-sm text-slate-500">{{ $vehicle->year }} model</p>
+                                    </div>
+                                    <span class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 font-mono text-sm font-bold tracking-wide text-orange-900">
+                                        {{ $vehicle->registration_number }}
+                                    </span>
+                                </div>
+                                <p class="mt-3 inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
+                                    <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M3 13h18l-2-5H5l-2 5Zm0 0v5h3m15-5v5h-3M6 18h12M7 16h.01M17 16h.01" /></svg>
+                                    {{ number_format($vehicle->current_mileage) }} km
+                                </p>
                                 <form method="POST" action="{{ route('customer.vehicles.mileage.update', $vehicle) }}" class="mt-3">
                                     @csrf
                                     @method('PATCH')
@@ -140,7 +137,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {{-- Register Vehicle --}}
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+            <div id="customer-register-vehicle" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                 <h3 class="text-base font-semibold text-gray-900 mb-1">Register a Vehicle</h3>
                 <p class="text-xs text-gray-500 mb-4">Add your vehicle details before scheduling a service bay slot.</p>
 
@@ -192,7 +189,7 @@
             </div>
 
             {{-- Book Appointment --}}
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+            <div id="customer-book-service" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                 <h3 class="text-base font-semibold text-gray-900 mb-1">Book Service Appointment</h3>
                 <p class="text-xs text-gray-500 mb-4">Double-bookings on the same bay and slot are automatically blocked.</p>
 
@@ -244,7 +241,7 @@
             </div>
         </div>
 
-        <section class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        <section id="customer-repairs" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <div class="mb-4">
                 <h3 class="text-base font-semibold text-gray-900">Repair Progress</h3>
                 <p class="mt-1 text-xs text-gray-500">Follow each job card as your service team updates its progress.</p>
@@ -298,7 +295,7 @@
             @endif
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section id="customer-payments" class="workspace-anchor rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="mb-5">
                 <h3 class="text-base font-semibold text-slate-900">Service bills &amp; receipts</h3>
                 <p class="mt-1 text-xs leading-5 text-slate-500">
@@ -383,52 +380,73 @@
                                     @endif
 
                                     <form method="POST" action="{{ route('customer.payments.store', $job) }}"
-                                          x-data="{ method: @js(old('method', $payment?->method ?? 'card')) }"
+                                          x-data="{ method: @js(old('method', $payment?->method ?? 'card')), cardChannel: 'debit', bankChannel: 'maybank2u', review: false }"
                                           class="space-y-3">
                                         @csrf
-                                        <p class="text-xs font-semibold text-slate-700">Choose a payment method</p>
-                                        <div class="grid gap-2 sm:grid-cols-3">
-                                            @foreach (['cash' => 'Cash at workshop', 'card' => 'Debit / credit card', 'online' => 'Online banking'] as $methodValue => $methodLabel)
-                                                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:border-orange-300 hover:bg-orange-50/50">
-                                                    <input type="radio" name="method" value="{{ $methodValue }}" x-model="method" required>
-                                                    {{ $methodLabel }}
-                                                </label>
-                                            @endforeach
+                                        <div x-show="!review" class="space-y-3">
+                                            <p class="text-xs font-semibold text-slate-700">Choose a payment method</p>
+                                            <div class="grid gap-2 sm:grid-cols-3">
+                                                @foreach (['cash' => 'Cash at workshop', 'card' => 'Debit / credit card', 'online' => 'Bank transfer'] as $methodValue => $methodLabel)
+                                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:border-orange-300 hover:bg-orange-50/50">
+                                                        <input type="radio" name="method" value="{{ $methodValue }}" x-model="method" required>
+                                                        {{ $methodLabel }}
+                                                    </label>
+                                                @endforeach
+                                            </div>
+
+                                            <div x-show="method === 'card'" x-cloak>
+                                                <label class="mb-1 block text-xs font-medium text-slate-600" for="card-channel-{{ $job->id }}">Card type</label>
+                                                <select id="card-channel-{{ $job->id }}" name="channel" x-model="cardChannel"
+                                                        x-bind:required="method === 'card'" x-bind:disabled="method !== 'card'"
+                                                        class="w-full sm:max-w-xs">
+                                                    <option value="debit">Debit card (demo)</option>
+                                                    <option value="credit">Credit card (demo)</option>
+                                                </select>
+                                                <p class="mt-1 text-[11px] text-slate-500">No card number or security code is collected.</p>
+                                            </div>
+
+                                            <div x-show="method === 'online'" x-cloak>
+                                                <label class="mb-1 block text-xs font-medium text-slate-600" for="bank-channel-{{ $job->id }}">Bank</label>
+                                                <select id="bank-channel-{{ $job->id }}" name="channel" x-model="bankChannel"
+                                                        x-bind:required="method === 'online'" x-bind:disabled="method !== 'online'"
+                                                        class="w-full sm:max-w-xs">
+                                                    <option value="maybank2u">Maybank2u</option>
+                                                    <option value="rhb">RHB Now</option>
+                                                    <option value="cimb_clicks">CIMB Clicks</option>
+                                                    <option value="bank_islam">Bank Islam</option>
+                                                    <option value="public_bank">Public Bank</option>
+                                                    <option value="hong_leong">Hong Leong Connect</option>
+                                                    <option value="ambank">AmOnline</option>
+                                                    <option value="bank_rakyat">iRakyat</option>
+                                                </select>
+                                                <p class="mt-1 text-[11px] text-amber-700">Demo only: this does not connect to your bank or transfer money.</p>
+                                            </div>
+
+                                            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                                <p class="text-xs text-slate-500">Cash stays pending until staff confirms it. Card and bank choices are simulated.</p>
+                                                <button type="button" @click="review = true" class="rounded-lg bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700">
+                                                    Review payment
+                                                </button>
+                                            </div>
                                         </div>
 
-                                        <div x-show="method === 'card'" x-cloak>
-                                            <label class="mb-1 block text-xs font-medium text-slate-600" for="card-channel-{{ $job->id }}">Card type</label>
-                                            <select id="card-channel-{{ $job->id }}" name="channel"
-                                                    x-bind:required="method === 'card'" x-bind:disabled="method !== 'card'"
-                                                    class="w-full sm:max-w-xs">
-                                                <option value="debit">Debit card (demo)</option>
-                                                <option value="credit">Credit card (demo)</option>
-                                            </select>
-                                            <p class="mt-1 text-[11px] text-slate-500">No card number or security code is collected.</p>
-                                        </div>
-
-                                        <div x-show="method === 'online'" x-cloak>
-                                            <label class="mb-1 block text-xs font-medium text-slate-600" for="bank-channel-{{ $job->id }}">Online banking provider</label>
-                                            <select id="bank-channel-{{ $job->id }}" name="channel"
-                                                    x-bind:required="method === 'online'" x-bind:disabled="method !== 'online'"
-                                                    class="w-full sm:max-w-xs">
-                                                <option value="maybank2u">Maybank2u</option>
-                                                <option value="rhb">RHB Now</option>
-                                                <option value="cimb_clicks">CIMB Clicks</option>
-                                                <option value="bank_islam">Bank Islam</option>
-                                                <option value="public_bank">Public Bank</option>
-                                                <option value="hong_leong">Hong Leong Connect</option>
-                                                <option value="ambank">AmOnline</option>
-                                                <option value="bank_rakyat">iRakyat</option>
-                                            </select>
-                                            <p class="mt-1 text-[11px] text-amber-700">Demo only: this does not connect to your bank or transfer money.</p>
-                                        </div>
-
-                                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                                            <p class="text-xs text-slate-500">Cash stays pending until staff confirms it. Card and bank choices are simulated.</p>
-                                            <button type="submit" class="rounded-lg bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700">
-                                                <span x-text="method === 'cash' ? 'Record cash payment' : 'Pay in demo checkout'"></span>
-                                            </button>
+                                        <div x-show="review" x-cloak class="rounded-xl border border-orange-200 bg-orange-50/70 p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-orange-800">Review your payment</p>
+                                            <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                                <div>
+                                                    <p class="text-sm font-semibold text-slate-900" x-text="method === 'cash' ? 'Cash at workshop' : method === 'card' ? 'Simulated ' + cardChannel + ' card' : 'Simulated bank transfer via ' + bankChannel.split('_').join(' ')"></p>
+                                                    <p class="mt-1 text-xs text-slate-600" x-text="method === 'cash' ? 'Staff confirmation is required before payment is marked paid.' : 'Demo checkout only. No real funds will be charged.'"></p>
+                                                </div>
+                                                <p class="text-lg font-bold text-slate-950">RM {{ number_format($billTotal, 2) }}</p>
+                                            </div>
+                                            <div class="mt-4 flex flex-wrap justify-end gap-2">
+                                                <button type="button" @click="review = false" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                                    Edit payment
+                                                </button>
+                                                <button type="submit" class="rounded-lg bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700">
+                                                    <span x-text="method === 'cash' ? 'Record cash payment' : 'Complete demo payment'"></span>
+                                                </button>
+                                            </div>
                                         </div>
                                     </form>
                                 @endif
@@ -440,7 +458,7 @@
         </section>
 
         {{-- Appointments Table --}}
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        <div id="customer-appointments" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h3 class="text-base font-semibold text-gray-900">My Appointments</h3>
@@ -533,7 +551,7 @@
         {{-- Digital Service History Logbook --}}
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h3 class="text-base font-semibold text-gray-900">Digital Service History Logbook & Reminders</h3>
+                <h3 id="customer-service-history" class="workspace-anchor text-base font-semibold text-gray-900">Digital Service History Logbook & Reminders</h3>
                 <a href="{{ route('customer.service-history.export') }}"
                    class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
                    aria-label="Download your service history as a CSV file">
@@ -567,9 +585,9 @@
                             <p class="text-xs text-gray-700 mt-1.5">
                                 <strong>Parts Used:</strong> {{ $log->parts_used_summary }}
                             </p>
-                            @if ($log->technician_remarks)
+                            @if ($log->mechanic_remarks)
                                 <p class="text-xs text-gray-600 mt-1">
-                                    <strong>Technician Remarks:</strong> {{ $log->technician_remarks }}
+                                    <strong>Mechanic Remarks:</strong> {{ $log->mechanic_remarks }}
                                 </p>
                             @endif
                             <p class="text-xs mt-2 {{ $dueSoon ? 'text-amber-800 font-semibold' : 'text-gray-600' }}">

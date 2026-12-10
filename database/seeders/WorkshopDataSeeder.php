@@ -91,7 +91,7 @@ class WorkshopDataSeeder extends Seeder
             'aisha.rahman@kinetic.test',
             'darren.lim@kinetic.test',
             'kavitha.nair@kinetic.test',
-            'technician@kinetic.test',
+            'mechanic@kinetic.test',
             'mei.chen@kinetic.test',
             'inventory@kinetic.test',
             'admin@kinetic.test',
@@ -195,7 +195,7 @@ class WorkshopDataSeeder extends Seeder
             [
                 'key' => 'DEMO-JOB-1001',
                 'appointment' => 'maintenance',
-                'technician' => 'technician@kinetic.test',
+                'mechanic' => 'mechanic@kinetic.test',
                 'status' => 'completed',
                 'diagnosis_notes' => 'Routine service completed. No additional faults found.',
                 'labor_notes' => 'Replaced engine oil and filter; checked brakes, lights, and fluids.',
@@ -205,7 +205,7 @@ class WorkshopDataSeeder extends Seeder
             [
                 'key' => 'DEMO-JOB-1002',
                 'appointment' => 'brakes',
-                'technician' => 'technician@kinetic.test',
+                'mechanic' => 'mechanic@kinetic.test',
                 'status' => 'in_progress',
                 'diagnosis_notes' => 'Front brake pads show uneven wear; inspect rotors before replacement.',
                 'labor_notes' => 'Vehicle raised for brake and suspension inspection.',
@@ -215,7 +215,7 @@ class WorkshopDataSeeder extends Seeder
             [
                 'key' => 'DEMO-JOB-1003',
                 'appointment' => 'diagnostics',
-                'technician' => 'mei.chen@kinetic.test',
+                'mechanic' => 'mei.chen@kinetic.test',
                 'status' => 'pending',
                 'diagnosis_notes' => 'Run a diagnostic scan and verify the fuel-system sensor readings.',
                 'labor_notes' => null,
@@ -225,7 +225,7 @@ class WorkshopDataSeeder extends Seeder
             [
                 'key' => 'DEMO-JOB-1004',
                 'appointment' => 'alignment',
-                'technician' => 'mei.chen@kinetic.test',
+                'mechanic' => 'mei.chen@kinetic.test',
                 'status' => 'quality_check',
                 'diagnosis_notes' => 'Uneven front tyre wear; alignment adjusted.',
                 'labor_notes' => 'Alignment completed; road test pending final sign-off.',
@@ -241,7 +241,7 @@ class WorkshopDataSeeder extends Seeder
                 [
                     'appointment_id' => $appointments[$record['appointment']]->id,
                     'vehicle_id' => $appointments[$record['appointment']]->vehicle_id,
-                    'technician_id' => $users[$record['technician']]->id,
+                    'mechanic_id' => $users[$record['mechanic']]->id,
                     'status' => $record['status'],
                     'diagnosis_notes' => $record['diagnosis_notes'],
                     'labor_notes' => $record['labor_notes'],
@@ -259,7 +259,7 @@ class WorkshopDataSeeder extends Seeder
                 'service_mileage' => 58600,
                 'service_summary' => '60,000 km periodic maintenance',
                 'parts_used_summary' => 'Fully synthetic engine oil, oil filter',
-                'technician_remarks' => 'Vehicle passed the multi-point safety inspection.',
+                'mechanic_remarks' => 'Vehicle passed the multi-point safety inspection.',
                 'serviced_at' => now()->subDays(4)->toDateString(),
                 'next_service_due_date' => now()->addMonths(6)->toDateString(),
                 'next_service_due_mileage' => 68600,
@@ -274,7 +274,7 @@ class WorkshopDataSeeder extends Seeder
                 [
                     'job_card_id' => $jobCards['DEMO-JOB-1001']->id,
                     'part_id' => $parts[$usedPart['part']]->id,
-                    'requested_by' => $users['technician@kinetic.test']->id,
+                    'requested_by' => $users['mechanic@kinetic.test']->id,
                 ],
                 [
                     'quantity_requested' => $usedPart['quantity'],
@@ -290,7 +290,7 @@ class WorkshopDataSeeder extends Seeder
             [
                 'job_card_id' => $jobCards['DEMO-JOB-1002']->id,
                 'part_id' => $parts['PRT-BRK-PADF']->id,
-                'requested_by' => $users['technician@kinetic.test']->id,
+                'requested_by' => $users['mechanic@kinetic.test']->id,
             ],
             [
                 'quantity_requested' => 1,

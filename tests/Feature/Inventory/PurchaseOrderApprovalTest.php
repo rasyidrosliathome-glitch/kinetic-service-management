@@ -104,7 +104,7 @@ class PurchaseOrderApprovalTest extends TestCase
     public function test_admin_dashboard_lists_pending_purchase_orders_for_approval(): void
     {
         $admin = $this->userWithRole('admin');
-        Role::firstOrCreate(['name' => 'technician', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'mechanic', 'guard_name' => 'web']);
         $purchaseOrder = $this->purchaseOrder();
 
         $this->actingAs($admin)

@@ -13,7 +13,7 @@ class RoleAndUserSeeder extends Seeder
     {
         $roles = [
             'customer',
-            'technician',
+            'mechanic',
             'inventory_manager',
             'admin',
         ];
@@ -44,14 +44,14 @@ class RoleAndUserSeeder extends Seeder
                 'role' => 'customer',
             ],
             [
-                'name' => 'Technician Demo',
-                'email' => 'technician@kinetic.test',
-                'role' => 'technician',
+                'name' => 'Mechanic Demo',
+                'email' => 'mechanic@kinetic.test',
+                'role' => 'mechanic',
             ],
             [
                 'name' => 'Mei Chen',
                 'email' => 'mei.chen@kinetic.test',
-                'role' => 'technician',
+                'role' => 'mechanic',
             ],
             [
                 'name' => 'Inventory Manager Demo',

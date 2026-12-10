@@ -10,23 +10,7 @@
         </div>
     </x-slot>
 
-    <div class="portal-page admin-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-        @if (session('status'))
-            <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-sm">
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
+    <div id="admin-overview" class="portal-page admin-page workspace-anchor py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         <section class="portal-hero portal-hero--admin">
             <div class="portal-hero-copy">
                 <span class="portal-hero-kicker">Workshop command centre</span>
@@ -40,41 +24,111 @@
             <span class="portal-hero-mark" aria-hidden="true">K</span>
         </section>
 
+        <section id="admin-applications" class="workspace-anchor rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-900">Staff applications</h3>
+                    <p class="mt-1 text-xs text-gray-500">Review the applicant details and resume before creating an account.</p>
+                </div>
+                <span class="rounded-full bg-orange-50 px-3 py-1.5 text-sm font-bold tabular-nums text-orange-800">
+                    {{ $staffApplications->count() }} pending
+                </span>
+            </div>
+
+            @if ($staffApplications->isEmpty())
+                <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+                    No staff applications are waiting for review.
+                </p>
+            @else
+                <div class="space-y-4">
+                    @foreach ($staffApplications as $application)
+                        <article class="rounded-xl border border-slate-200 p-4">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h4 class="font-semibold text-slate-900">{{ $application->name }}</h4>
+                                    <p class="mt-1 text-sm text-slate-600">{{ $application->email }} · {{ $application->phone }}</p>
+                                </div>
+                                <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">
+                                    {{ $application->applied_role === 'mechanic' ? 'Mechanic' : 'Inventory Assistant' }}
+                                </span>
+                            </div>
+                            <p class="mt-3 text-sm font-medium text-slate-700">
+                                Date of birth: {{ $application->date_of_birth->format('d M Y') }}
+                                <span class="mx-1 text-slate-300">·</span>
+                                {{ $application->date_of_birth->age }} years old
+                            </p>
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                @foreach ($application->documents as $index => $document)
+                                    <a href="{{ route('admin.staff-applications.document', [$application, $index]) }}"
+                                       class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                        Download {{ $document['name'] }}
+                                    </a>
+                                @endforeach
+                            </div>
+                            <div class="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                                <input form="approve-application-{{ $application->id }}" name="decision_notes" maxlength="1000"
+                                       placeholder="Optional decision note" aria-label="Optional decision note for {{ $application->name }}"
+                                       class="w-full rounded-lg border-slate-200 text-sm">
+                                <form id="approve-application-{{ $application->id }}" method="POST" action="{{ route('admin.staff-applications.approve', $application) }}">
+                                    @csrf
+                                    <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                                        Approve &amp; create account
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.staff-applications.reject', $application) }}">
+                                    @csrf
+                                    <button type="submit" class="w-full rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+                                        Reject
+                                    </button>
+                                </form>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
+
         {{-- Executive Metrics --}}
-        <div class="portal-stat-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <div class="portal-stat portal-stat--blue bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-[11px] uppercase text-gray-500">Appointments</p>
-                <p class="text-xl font-bold text-gray-900 mt-1">{{ $metrics['total_appointments'] }}</p>
+        <div class="dashboard-metrics-grid grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            <div class="portal-stat portal-stat--blue bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Appointments</p>
+                <p class="portal-stat-value text-blue-700">{{ $metrics['total_appointments'] }}</p>
+                <p class="portal-stat-hint">All customer bookings</p>
             </div>
-            <div class="portal-stat portal-stat--orange bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-[11px] uppercase text-gray-500">Active Jobs</p>
-                <p class="text-xl font-bold text-amber-600 mt-1">{{ $metrics['active_job_cards'] }}</p>
+            <div class="portal-stat portal-stat--orange bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Active Jobs</p>
+                <p class="portal-stat-value text-amber-700">{{ $metrics['active_job_cards'] }}</p>
+                <p class="portal-stat-hint">Open repair work</p>
             </div>
-            <div class="portal-stat portal-stat--teal bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-[11px] uppercase text-gray-500">Completed Jobs</p>
-                <p class="text-xl font-bold text-emerald-600 mt-1">{{ $metrics['completed_job_cards'] }}</p>
+            <div class="portal-stat portal-stat--teal bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Completed Jobs</p>
+                <p class="portal-stat-value text-emerald-700">{{ $metrics['completed_job_cards'] }}</p>
+                <p class="portal-stat-hint">Finished service jobs</p>
             </div>
-            <div class="portal-stat portal-stat--blue bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-[11px] uppercase text-gray-500">Stock Value</p>
-                <p class="text-xl font-bold text-gray-900 mt-1">RM {{ number_format($metrics['inventory_valuation'], 0) }}</p>
+            <div class="portal-stat portal-stat--blue bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Stock Value</p>
+                <p class="portal-stat-value text-slate-900">RM {{ number_format($metrics['inventory_valuation'], 0) }}</p>
+                <p class="portal-stat-hint">On-hand parts valuation</p>
             </div>
-            <div class="portal-stat portal-stat--rose bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-[11px] uppercase text-gray-500">Low Stock</p>
-                <p class="text-xl font-bold text-rose-600 mt-1">{{ $metrics['low_stock_count'] }}</p>
+            <div class="portal-stat portal-stat--rose bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Low Stock</p>
+                <p class="portal-stat-value text-rose-700">{{ $metrics['low_stock_count'] }}</p>
+                <p class="portal-stat-hint">Items at reorder point</p>
             </div>
-            <div class="portal-stat portal-stat--purple bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                <p class="text-[11px] uppercase text-gray-500">Pending POs</p>
-                <p class="text-xl font-bold text-purple-600 mt-1">{{ $metrics['pending_pos'] }}</p>
+            <div class="portal-stat portal-stat--purple bg-white rounded-lg shadow-sm border border-gray-100">
+                <p class="portal-stat-label">Pending POs</p>
+                <p class="portal-stat-value text-purple-700">{{ $metrics['pending_pos'] }}</p>
+                <p class="portal-stat-hint">Awaiting admin approval</p>
             </div>
         </div>
 
-        <section class="rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+        <section id="admin-purchase-approvals" class="workspace-anchor rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h3 class="text-base font-semibold text-gray-900">Purchase Order Approvals</h3>
                     <p class="mt-1 text-xs text-gray-500">Review supplier quotes and costs before authorizing an order.</p>
                 </div>
-                <span class="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-800">
+                <span class="rounded-full bg-purple-50 px-3 py-1.5 text-sm font-bold tabular-nums text-purple-800">
                     {{ $pendingPurchaseOrders->count() }} pending
                 </span>
             </div>
@@ -129,13 +183,13 @@
             @endif
         </section>
 
-        <section class="rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+        <section id="admin-cash-confirmations" class="workspace-anchor rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h3 class="text-base font-semibold text-gray-900">Cash payment confirmations</h3>
                     <p class="mt-1 text-xs text-gray-500">Confirm cash received at the workshop before issuing a customer receipt.</p>
                 </div>
-                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span class="rounded-full bg-amber-50 px-3 py-1.5 text-sm font-bold tabular-nums text-amber-800">
                     {{ $pendingCashPayments->count() }} awaiting confirmation
                 </span>
             </div>
@@ -183,8 +237,47 @@
             @endif
         </section>
 
+        <section id="admin-recent-payments" class="workspace-anchor rounded-lg border border-gray-100 bg-white p-6 shadow-sm">
+            <div class="mb-4">
+                <h3 class="text-base font-semibold text-gray-900">Recent payments</h3>
+                <p class="mt-1 text-xs text-gray-500">See confirmed payment methods, channels, amounts, and receipt references.</p>
+            </div>
+            @if ($recentPayments->isEmpty())
+                <p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
+                    No completed payments yet.
+                </p>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="px-3 py-2.5">Receipt</th>
+                                <th class="px-3 py-2.5">Customer</th>
+                                <th class="px-3 py-2.5">Vehicle</th>
+                                <th class="px-3 py-2.5">Paid using</th>
+                                <th class="px-3 py-2.5">Amount</th>
+                                <th class="px-3 py-2.5">Paid at</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($recentPayments as $payment)
+                                <tr>
+                                    <td class="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold">{{ $payment->receipt_number }}</td>
+                                    <td class="px-3 py-3">{{ $payment->customer?->name ?? 'Unknown customer' }}</td>
+                                    <td class="px-3 py-3">{{ $payment->jobCard?->vehicle?->registration_number ?? '—' }}</td>
+                                    <td class="px-3 py-3">{{ $payment->method_label }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 font-semibold">RM {{ number_format((float) $payment->amount, 2) }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3">{{ $payment->paid_at?->format('d M Y, h:i A') ?? '—' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+
         {{-- Assign Job Card from Appointment --}}
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        <div id="admin-appointments" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
             <h3 class="text-base font-semibold text-gray-900 mb-4">Appointments & Job Card Assignment</h3>
             <div x-data="{ appointmentSearch: '', appointmentStatus: 'all' }">
             <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
@@ -237,10 +330,10 @@
                                             <form method="POST" action="{{ route('workshop.job-cards.store') }}" class="flex items-center gap-1.5">
                                                 @csrf
                                                 <input type="hidden" name="appointment_id" value="{{ $appt->id }}">
-                                                <select name="technician_id" required class="rounded border-gray-300 text-xs py-1">
-                                                    <option value="">-- Technician --</option>
-                                                    @foreach ($technicians as $tech)
-                                                        <option value="{{ $tech->id }}">{{ $tech->name }}</option>
+                                                <select name="mechanic_id" required class="rounded border-gray-300 text-xs py-1">
+                                                    <option value="">-- Mechanic --</option>
+                                                    @foreach ($mechanics as $mechanic)
+                                                        <option value="{{ $mechanic->id }}">{{ $mechanic->name }}</option>
                                                     @endforeach
                                                 </select>
                                                 <button type="submit" class="px-2.5 py-1 bg-blue-600 text-white rounded text-xs">
@@ -262,7 +355,7 @@
 
         {{-- Bays & User Roles --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+            <div id="admin-service-bays" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                 <h3 class="text-base font-semibold text-gray-900 mb-4">Service Bays</h3>
                 <div class="space-y-2.5">
                     @foreach ($bays as $bay)
@@ -286,7 +379,7 @@
                 </div>
             </div>
 
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+            <div id="admin-user-accounts" class="workspace-anchor bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                 <div x-data="{ userSearch: '', roleFilter: 'all' }">
                 <h3 class="text-base font-semibold text-gray-900 mb-1">User Accounts &amp; Roles</h3>
                 <p class="mb-4 text-xs text-gray-500">Search team and customer accounts, or narrow by role.</p>
@@ -294,14 +387,14 @@
                     <input type="search" x-model="userSearch" placeholder="Search name or email" aria-label="Search users">
                     <select x-model="roleFilter" aria-label="Filter users by role">
                         <option value="all">All roles</option>
-                        @foreach (['customer', 'technician', 'inventory_manager', 'admin'] as $roleOption)
-                            <option value="{{ $roleOption }}">{{ ucwords(str_replace('_', ' ', $roleOption)) }}</option>
+                        @foreach (['customer', 'mechanic', 'inventory_manager', 'admin'] as $roleOption)
+                            <option value="{{ $roleOption }}">{{ $roleOption === 'inventory_manager' ? 'Inventory Assistant' : ucfirst($roleOption) }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div class="space-y-2.5">
                     @foreach ($users as $u)
-                        @php $currentRole = $u->roles->first()?->name ?? 'customer'; @endphp
+                        @php $currentRole = $u->hasRole('customer') ? 'customer' : ($u->roles->first()?->name ?? 'customer'); @endphp
                         <div x-data x-show="@js(strtolower($u->name.' '.$u->email)).includes(userSearch.trim().toLowerCase()) && (roleFilter === 'all' || roleFilter === @js($currentRole))">
                             <div class="account-row flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-sm">
                                 <div class="min-w-0">
@@ -309,16 +402,20 @@
                                     <p class="text-xs text-gray-500 truncate">{{ $u->email }}</p>
                                 </div>
                                 <div class="flex flex-wrap items-center justify-end gap-2">
-                                    <form method="POST" action="{{ route('admin.users.role', $u) }}" class="flex items-center gap-2">
-                                        @csrf
-                                        @method('PATCH')
-                                        <select name="role" aria-label="Role for {{ $u->name }}" class="rounded border-gray-300 text-xs py-1">
-                                            @foreach (['customer', 'technician', 'inventory_manager', 'admin'] as $r)
-                                                <option value="{{ $r }}" @selected($currentRole === $r)>{{ $r }}</option>
-                                            @endforeach
-                                        </select>
-                                        <button type="submit" class="px-2.5 py-1 bg-gray-900 text-white rounded text-xs">Update</button>
-                                    </form>
+                                    @if ($currentRole === 'customer')
+                                        <span class="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800">Customer role is fixed</span>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.users.role', $u) }}" class="flex items-center gap-2">
+                                            @csrf
+                                            @method('PATCH')
+                                            <select name="role" aria-label="Role for {{ $u->name }}" class="rounded border-gray-300 text-xs py-1">
+                                                @foreach (['mechanic', 'inventory_manager', 'admin'] as $r)
+                                                    <option value="{{ $r }}" @selected($currentRole === $r)>{{ $r === 'inventory_manager' ? 'Inventory Assistant' : ucfirst($r) }}</option>
+                                                @endforeach
+                                            </select>
+                                            <button type="submit" class="px-2.5 py-1 bg-gray-900 text-white rounded text-xs">Update</button>
+                                        </form>
+                                    @endif
 
                                     @if ($u->id === auth()->id())
                                         <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">You</span>

@@ -127,8 +127,8 @@ class VehicleController extends Controller
 
         $canView = (int) $vehicle->user_id === (int) $user->getAuthIdentifier()
             || $user->hasRole('admin')
-            || ($user->hasRole('technician')
-                && $vehicle->jobCards()->where('technician_id', $user->getAuthIdentifier())->exists());
+            || ($user->hasRole('mechanic')
+                && $vehicle->jobCards()->where('mechanic_id', $user->getAuthIdentifier())->exists());
 
         abort_unless($canView, 403);
         abort_unless($vehicle->photo_path && Storage::disk('local')->exists($vehicle->photo_path), 404);

@@ -86,22 +86,22 @@ class DemoWorkshopDataSeeder extends Seeder
             $customers[] = $customer;
         }
 
-        $technicianAccounts = [
-            ['name' => 'Technician Demo', 'email' => 'technician@kinetic.test'],
+        $mechanicAccounts = [
+            ['name' => 'Mechanic Demo', 'email' => 'mechanic@kinetic.test'],
             ['name' => 'Mei Chen', 'email' => 'mei.chen@kinetic.test'],
-            ['name' => 'Irfan Salleh', 'email' => 'demo.technician01@kinetic.test'],
-            ['name' => 'Jason Ng', 'email' => 'demo.technician02@kinetic.test'],
-            ['name' => 'Nurul Azmi', 'email' => 'demo.technician03@kinetic.test'],
+            ['name' => 'Irfan Salleh', 'email' => 'demo.mechanic01@kinetic.test'],
+            ['name' => 'Jason Ng', 'email' => 'demo.mechanic02@kinetic.test'],
+            ['name' => 'Nurul Azmi', 'email' => 'demo.mechanic03@kinetic.test'],
         ];
-        $technicians = [];
+        $mechanics = [];
 
-        foreach ($technicianAccounts as $account) {
-            $technician = User::firstOrCreate(
+        foreach ($mechanicAccounts as $account) {
+            $mechanic = User::firstOrCreate(
                 ['email' => $account['email']],
                 ['name' => $account['name'], 'password' => 'password123', 'email_verified_at' => now()]
             );
-            $technician->syncRoles(['technician']);
-            $technicians[] = $technician;
+            $mechanic->syncRoles(['mechanic']);
+            $mechanics[] = $mechanic;
         }
 
         $vehicles = [
@@ -179,14 +179,14 @@ class DemoWorkshopDataSeeder extends Seeder
                 1 => $index % 2 === 0 ? 'quality_check' : 'in_progress',
                 default => 'pending',
             };
-            $technician = $technicians[intdiv($index - 1, 5) % count($technicians)];
+            $mechanic = $mechanics[intdiv($index - 1, 5) % count($mechanics)];
             $jobNumber = sprintf('DEMO-FLEET-JOB-%04d', $index);
             $job = JobCard::firstOrCreate(
                 ['job_number' => $jobNumber],
                 [
                     'appointment_id' => $appointment->id,
                     'vehicle_id' => $vehicle->id,
-                    'technician_id' => $technician->id,
+                    'mechanic_id' => $mechanic->id,
                     'status' => $jobStatus,
                     'diagnosis_notes' => 'Demo inspection notes for '.$service.'.',
                     'labor_notes' => $jobStatus === 'completed' ? 'Inspection and service completed.' : null,
@@ -209,7 +209,7 @@ class DemoWorkshopDataSeeder extends Seeder
                         'service_mileage' => $vehicle->current_mileage,
                         'service_summary' => $service,
                         'parts_used_summary' => 'Oil filter and service consumables',
-                        'technician_remarks' => 'Vehicle inspected and returned to customer.',
+                        'mechanic_remarks' => 'Vehicle inspected and returned to customer.',
                         'serviced_at' => now()->startOfDay()->addDays($daysFromToday)->toDateString(),
                         'next_service_due_date' => now()->startOfDay()->addDays($daysFromToday)->addMonths(6)->toDateString(),
                         'next_service_due_mileage' => $vehicle->current_mileage + 10000,
@@ -222,7 +222,7 @@ class DemoWorkshopDataSeeder extends Seeder
                     [
                         'job_card_id' => $job->id,
                         'part_id' => $usedPart->id,
-                        'requested_by' => $technician->id,
+                        'requested_by' => $mechanic->id,
                     ],
                     [
                         'quantity_requested' => 1 + ($index % 2),
@@ -242,7 +242,7 @@ class DemoWorkshopDataSeeder extends Seeder
                     [
                         'job_card_id' => $job->id,
                         'part_id' => $part->id,
-                        'requested_by' => $technician->id,
+                        'requested_by' => $mechanic->id,
                     ],
                     [
                         'quantity_requested' => 1 + ($index % 3),

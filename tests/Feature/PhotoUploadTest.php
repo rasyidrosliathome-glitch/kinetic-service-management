@@ -51,7 +51,11 @@ class PhotoUploadTest extends TestCase
 
         $this->get(route('customer.dashboard'))
             ->assertOk()
-            ->assertSee(route('vehicles.photo', $vehicle), false);
+            ->assertSee(route('vehicles.photo', $vehicle), false)
+            ->assertSee('View full-size photo: Photo of Toyota Vios')
+            ->assertSee('ABC123')
+            ->assertSee('Vehicle photo updated.')
+            ->assertSee('role="status"', false);
 
         $this->get(route('vehicles.photo', $vehicle))
             ->assertOk()
@@ -82,7 +86,7 @@ class PhotoUploadTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_inventory_manager_can_upload_a_part_photo_and_technician_can_view_it(): void
+    public function test_inventory_manager_can_upload_a_part_photo_and_mechanic_can_view_it(): void
     {
         Storage::fake('local');
         $inventoryManager = $this->userWithRole('inventory_manager');
@@ -110,9 +114,9 @@ class PhotoUploadTest extends TestCase
             ->assertSee(route('inventory.parts.photo', $part), false)
             ->assertSee('View full-size photo: Brake Pad');
 
-        $technician = $this->userWithRole('technician');
+        $mechanic = $this->userWithRole('mechanic');
 
-        $this->actingAs($technician)
+        $this->actingAs($mechanic)
             ->get(route('inventory.parts.photo', $part))
             ->assertOk();
 

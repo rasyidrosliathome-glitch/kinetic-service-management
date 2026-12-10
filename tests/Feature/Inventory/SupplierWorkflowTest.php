@@ -150,7 +150,7 @@ class SupplierWorkflowTest extends TestCase
     public function test_inventory_dashboard_renders_requisition_rows_with_search_filtering(): void
     {
         $inventoryManager = $this->userWithRole('inventory_manager');
-        $technician = $this->userWithRole('technician');
+        $mechanic = $this->userWithRole('mechanic');
         $customer = User::factory()->create();
         $vehicle = Vehicle::create([
             'user_id' => $customer->id,
@@ -171,7 +171,7 @@ class SupplierWorkflowTest extends TestCase
             'job_number' => 'TEST-REQ-1001',
             'appointment_id' => $appointment->id,
             'vehicle_id' => $vehicle->id,
-            'technician_id' => $technician->id,
+            'mechanic_id' => $mechanic->id,
             'status' => 'pending',
             'labor_hours' => 0,
         ]);
@@ -179,7 +179,7 @@ class SupplierWorkflowTest extends TestCase
         PartRequisition::forceCreate([
             'job_card_id' => $jobCard->id,
             'part_id' => $part->id,
-            'requested_by' => $technician->id,
+            'requested_by' => $mechanic->id,
             'quantity_requested' => 1,
             'status' => 'pending',
         ]);
@@ -189,7 +189,7 @@ class SupplierWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('TEST-REQ-1001')
             ->assertSee($part->name)
-            ->assertSee($technician->name)
+            ->assertSee($mechanic->name)
             ->assertSee('requisitionSearch');
     }
 

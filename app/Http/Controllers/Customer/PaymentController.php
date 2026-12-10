@@ -5,14 +5,17 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\JobCard;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\JobCardInvoiceCalculator;
+use App\Services\WorkspaceActivity;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class PaymentController extends Controller
 {
@@ -58,7 +61,7 @@ class PaymentController extends Controller
             throw ValidationException::withMessages(['payment' => 'A live payment gateway has not been configured.']);
         }
 
-        DB::transaction(function () use ($request, $jobCard, $calculator, $method, $channel) {
+        $payment = DB::transaction(function () use ($request, $jobCard, $calculator, $method, $channel): Payment {
             $lockedJob = JobCard::with(['appointment', 'requisitions.part', 'payment.items'])
                 ->lockForUpdate()
                 ->findOrFail($jobCard->id);
@@ -101,7 +104,17 @@ class PaymentController extends Controller
             $payment->save();
             $payment->items()->delete();
             $payment->items()->createMany($items);
+
+            return $payment;
         });
+
+        app(WorkspaceActivity::class)->notifyRole(
+            'admin',
+            $method === 'cash' ? 'Cash payment needs confirmation' : 'Payment received',
+            'Receipt '.$payment->receipt_number.' for job '.$jobCard->job_number.' is RM '.number_format((float) $payment->amount, 2).'.',
+            route('admin.dashboard', [], false).($method === 'cash' ? '#admin-cash-confirmations' : '#admin-recent-payments'),
+            'payments',
+        );
 
         return back()->with(
             'status',
@@ -126,23 +139,26 @@ class PaymentController extends Controller
             ]);
         });
 
+        app(WorkspaceActivity::class)->notifyUser(
+            User::findOrFail($payment->user_id),
+            'Cash payment confirmed',
+            'Your cash payment for receipt '.$payment->receipt_number.' is confirmed. Your receipt is ready.',
+            route('customer.dashboard', [], false).'#customer-payments',
+            'payments',
+        );
+
         return back()->with('status', 'Cash payment confirmed. The customer can now download their receipt.');
     }
 
-    public function receipt(Request $request, Payment $payment): StreamedResponse
+    public function receipt(Request $request, Payment $payment): Response
     {
         abort_unless($payment->user_id === $request->user()->id, 404);
         abort_unless($payment->status === 'paid', 404);
 
-        $payment->load(['customer', 'jobCard.vehicle', 'jobCard.appointment', 'jobCard.technician', 'items']);
-        $receipt = view('portals.receipt', ['payment' => $payment])->render();
+        $payment->load(['customer', 'jobCard.vehicle', 'jobCard.appointment', 'jobCard.mechanic', 'items']);
 
-        return response()->streamDownload(
-            static function () use ($receipt): void {
-                echo $receipt;
-            },
-            'receipt-'.$payment->receipt_number.'.html',
-            ['Content-Type' => 'text/html; charset=UTF-8']
-        );
+        return Pdf::loadView('portals.receipt', ['payment' => $payment])
+            ->setPaper('a4')
+            ->download('receipt-'.$payment->receipt_number.'.pdf');
     }
 }

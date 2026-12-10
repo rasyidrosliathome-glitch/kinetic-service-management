@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\JobCard;
 use App\Models\ServiceLog;
+use App\Models\User;
+use App\Services\WorkspaceActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,7 @@ class JobCardController extends Controller
     {
         $validated = $request->validate([
             'appointment_id' => ['required', 'integer', 'exists:appointments,id'],
-            'technician_id' => ['required', 'integer', 'exists:users,id'],
+            'mechanic_id' => ['required', 'integer', 'exists:users,id'],
             'diagnosis_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -27,20 +29,30 @@ class JobCardController extends Controller
             return back()->withErrors(['appointment_id' => 'A job card already exists for this appointment.']);
         }
 
-        DB::transaction(function () use ($appointment, $validated) {
-            JobCard::create([
+        $jobCard = DB::transaction(function () use ($appointment, $validated): JobCard {
+            $jobCard = JobCard::create([
                 'job_number' => 'JOB-' . strtoupper(Str::random(6)),
                 'appointment_id' => $appointment->id,
                 'vehicle_id' => $appointment->vehicle_id,
-                'technician_id' => $validated['technician_id'],
+                'mechanic_id' => $validated['mechanic_id'],
                 'status' => 'pending',
                 'diagnosis_notes' => $validated['diagnosis_notes'] ?? null,
             ]);
 
             $appointment->update(['status' => 'confirmed']);
+
+            return $jobCard;
         });
 
-        return back()->with('status', 'Job card created and assigned to technician.');
+        app(WorkspaceActivity::class)->notifyUser(
+            User::findOrFail($jobCard->mechanic_id),
+            'Job assigned to you',
+            'Job '.$jobCard->job_number.' is ready in your workbench.',
+            route('mechanic.dashboard', [], false).'#mechanic-jobs',
+            'jobs',
+        );
+
+        return back()->with('status', 'Job card created and assigned to mechanic.');
     }
 
     public function update(Request $request, JobCard $jobCard): RedirectResponse
@@ -53,8 +65,8 @@ class JobCardController extends Controller
 
         $user = $request->user();
 
-        if ($user->hasRole('technician') && ! $user->hasRole('admin')) {
-            abort_unless($jobCard->technician_id === $user->id, 403);
+        if ($user->hasRole('mechanic') && ! $user->hasRole('admin')) {
+            abort_unless($jobCard->mechanic_id === $user->id, 403);
 
             $allowedStatuses = match ($jobCard->status) {
                 'pending' => ['pending', 'in_progress'],
@@ -70,6 +82,8 @@ class JobCardController extends Controller
                 ]);
             }
         }
+
+        $previousStatus = $jobCard->status;
 
         DB::transaction(function () use ($jobCard, $validated) {
             $updates = [
@@ -107,7 +121,7 @@ class JobCardController extends Controller
                         'service_mileage' => $currentMileage,
                         'service_summary' => $jobCard->appointment?->service_type ?? 'Workshop Service',
                         'parts_used_summary' => $fulfilledParts ?: 'Labor / inspection only',
-                        'technician_remarks' => $jobCard->labor_notes,
+                        'mechanic_remarks' => $jobCard->labor_notes,
                         'serviced_at' => now()->toDateString(),
                         'next_service_due_date' => now()->addMonths(6)->toDateString(),
                         'next_service_due_mileage' => $currentMileage + 10000,
@@ -115,6 +129,20 @@ class JobCardController extends Controller
                 );
             }
         });
+
+        if ($previousStatus !== $jobCard->status) {
+            $appointment = $jobCard->appointment()->firstOrFail();
+            $customer = User::findOrFail($appointment->user_id);
+            $statusLabel = str_replace('_', ' ', $jobCard->status);
+
+            app(WorkspaceActivity::class)->notifyUser(
+                $customer,
+                'Repair progress updated',
+                'Job '.$jobCard->job_number.' is now '.$statusLabel.'.',
+                route('customer.dashboard', [], false).($jobCard->status === 'completed' ? '#customer-payments' : '#customer-repairs'),
+                'jobs',
+            );
+        }
 
         return back()->with('status', "Job card {$jobCard->job_number} updated.");
     }

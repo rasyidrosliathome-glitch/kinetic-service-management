@@ -31,7 +31,7 @@ class ExportServiceHistoryController extends Controller
                 'Service Mileage (km)',
                 'Service Summary',
                 'Parts Used',
-                'Technician Remarks',
+                'Mechanic Remarks',
                 'Next Service Due Date',
                 'Next Service Due Mileage (km)',
             ], ',', '"', '');
@@ -51,7 +51,7 @@ class ExportServiceHistoryController extends Controller
                                 $serviceLog->service_mileage,
                                 self::spreadsheetSafe($serviceLog->service_summary),
                                 self::spreadsheetSafe($serviceLog->parts_used_summary),
-                                self::spreadsheetSafe($serviceLog->technician_remarks),
+                                self::spreadsheetSafe($serviceLog->mechanic_remarks),
                                 $serviceLog->next_service_due_date,
                                 $serviceLog->next_service_due_mileage,
                             ], ',', '"', '');

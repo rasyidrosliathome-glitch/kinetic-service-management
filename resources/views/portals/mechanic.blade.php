@@ -5,27 +5,12 @@
                 Workshop Workbench — Job Cards, Repair Progress & Parts
             </h2>
             <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
-                Mechanic / Technician
+                Mechanic
             </span>
         </div>
     </x-slot>
 
-    <div class="portal-page technician-page py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-        @if (session('status'))
-            <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-sm">
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+    <div id="mechanic-overview" class="portal-page mechanic-page workspace-anchor py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
         @php
             $inProgressJobs = $jobCards->where('status', 'in_progress')->count();
@@ -33,13 +18,13 @@
             $openRequisitions = $jobCards->sum(fn ($job) => $job->requisitions->whereIn('status', ['pending', 'approved'])->count());
         @endphp
 
-        <section class="technician-overview">
-            <div class="technician-overview-copy">
-                <span class="technician-overview-kicker">Today's workshop overview</span>
+        <section class="mechanic-overview">
+            <div class="mechanic-overview-copy">
+                <span class="mechanic-overview-kicker">Today's workshop overview</span>
                 <h3>Your next job, at a glance.</h3>
                 <p>Hi {{ auth()->user()->name }}, here is what is moving across your workbench.</p>
             </div>
-            <div class="technician-overview-stats">
+            <div class="mechanic-overview-stats">
                 <div>
                     <span>Active jobs</span>
                     <strong>{{ $activeJobs }}</strong>
@@ -53,7 +38,7 @@
                     <strong>{{ $openRequisitions }}</strong>
                 </div>
             </div>
-            <span class="technician-overview-mark" aria-hidden="true">K</span>
+            <span class="mechanic-overview-mark" aria-hidden="true">K</span>
         </section>
 
         @php
@@ -84,7 +69,7 @@
                 No job cards assigned to you yet. Once an administrator assigns a booking, it will appear here.
             </div>
         @else
-            <div x-data="{ jobSearch: '', jobStatus: 'all' }">
+            <div id="mechanic-jobs" class="workspace-anchor" x-data="{ jobSearch: '', jobStatus: 'all' }">
             <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
                 <input type="search" x-model="jobSearch" placeholder="Search job, vehicle or service"
                        aria-label="Search assigned job cards">
@@ -113,7 +98,7 @@
                     @endphp
 
                     <div x-show="@js(strtolower($job->job_number.' '.$job->vehicle->registration_number.' '.$job->vehicle->brand.' '.$job->vehicle->model.' '.($job->appointment?->service_type ?? ''))).includes(jobSearch.trim().toLowerCase()) && (jobStatus === 'all' || jobStatus === @js($job->status))"
-                         class="technician-job-card bg-white p-6 rounded-lg shadow-sm border border-gray-100 space-y-5">
+                         class="mechanic-job-card bg-white p-6 rounded-lg shadow-sm border border-gray-100 space-y-5">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
                             <div>
                                 <div class="flex items-center gap-2">

@@ -29,9 +29,9 @@ class JobCard extends Model
         return $this->belongsTo(Vehicle::class);
     }
 
-    public function technician(): BelongsTo
+    public function mechanic(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'technician_id');
+        return $this->belongsTo(User::class, 'mechanic_id');
     }
 
     public function requisitions(): HasMany

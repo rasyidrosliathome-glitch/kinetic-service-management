@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\WorkshopAdminController;
+use App\Http\Controllers\Admin\WorkshopReportController;
 use App\Http\Controllers\Customer\AppointmentController;
 use App\Http\Controllers\Customer\ExportServiceHistoryController;
 use App\Http\Controllers\Customer\PaymentController;
@@ -11,6 +12,8 @@ use App\Http\Controllers\Inventory\RequisitionController;
 use App\Http\Controllers\Inventory\SupplierController;
 use App\Http\Controllers\Inventory\SupplierPartQuoteController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\StaffApplicationController;
+use App\Http\Controllers\WorkspaceActivityController;
 use App\Http\Controllers\Workshop\JobCardController;
 use App\Http\Controllers\Workshop\PartRequisitionController;
 use App\Models\Appointment;
@@ -20,6 +23,7 @@ use App\Models\PartRequisition;
 use App\Models\Payment;
 use App\Models\PurchaseOrder;
 use App\Models\ServiceBay;
+use App\Models\StaffApplication;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -31,6 +35,12 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::get('/work-with-us', [StaffApplicationController::class, 'create'])
+    ->name('staff-applications.create');
+Route::post('/work-with-us', [StaffApplicationController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('staff-applications.store');
+
 Route::get('/dashboard', function () {
     /** @var \App\Models\User $user */
     $user = Auth::user();
@@ -38,12 +48,20 @@ Route::get('/dashboard', function () {
     return match (true) {
         $user->hasRole('admin') => redirect()->route('admin.dashboard'),
         $user->hasRole('inventory_manager') => redirect()->route('inventory.dashboard'),
-        $user->hasRole('technician') => redirect()->route('technician.dashboard'),
+        $user->hasRole('mechanic') => redirect()->route('mechanic.dashboard'),
         default => redirect()->route('customer.dashboard'),
     };
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/workspace-activity', [WorkspaceActivityController::class, 'index'])
+        ->name('workspace-activity.index');
+    Route::post('/workspace-notifications/{notification}/open', [WorkspaceActivityController::class, 'open'])
+        ->whereUuid('notification')
+        ->name('workspace-notifications.open');
+    Route::post('/workspace-notifications/read-all', [WorkspaceActivityController::class, 'markAllRead'])
+        ->name('workspace-notifications.read-all');
+
     Route::get('/vehicles/{vehicle}/photo', [VehicleController::class, 'photo'])
         ->name('vehicles.photo');
 
@@ -56,7 +74,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             $completedJobs = JobCard::with([
                 'appointment',
                 'vehicle',
-                'technician',
+                'mechanic',
                 'payment.items',
                 'requisitions.part',
             ])
@@ -116,17 +134,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('customer.appointments.cancel');
     });
 
-    Route::get('/technician/dashboard', function () {
-        $techId = Auth::id();
+    Route::get('/mechanic/dashboard', function () {
+        $mechanicId = Auth::id();
 
-        return view('portals.technician', [
-            'jobCards' => JobCard::where('technician_id', $techId)
+        return view('portals.mechanic', [
+            'jobCards' => JobCard::where('mechanic_id', $mechanicId)
                 ->with(['vehicle', 'appointment', 'requisitions.part'])
                 ->latest()
                 ->get(),
             'parts' => Part::orderBy('name')->get(),
         ]);
-    })->middleware('role:technician')->name('technician.dashboard');
+    })->middleware('role:mechanic')->name('mechanic.dashboard');
 
     Route::patch('/admin/bays/{bay}', [WorkshopAdminController::class, 'updateBay'])
         ->middleware('role:admin')
@@ -135,6 +153,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/admin/users/{user}/role', [WorkshopAdminController::class, 'updateUserRole'])
         ->middleware('role:admin')
         ->name('admin.users.role');
+
+    Route::post('/admin/staff-applications/{staffApplication}/approve', [StaffApplicationController::class, 'approve'])
+        ->middleware('role:admin')
+        ->name('admin.staff-applications.approve');
+
+    Route::post('/admin/staff-applications/{staffApplication}/reject', [StaffApplicationController::class, 'reject'])
+        ->middleware('role:admin')
+        ->name('admin.staff-applications.reject');
+
+    Route::get('/admin/staff-applications/{staffApplication}/documents/{document}', [StaffApplicationController::class, 'document'])
+        ->middleware('role:admin')
+        ->whereNumber('document')
+        ->name('admin.staff-applications.document');
 
     Route::delete('/admin/users/{user}', [WorkshopAdminController::class, 'deleteUser'])
         ->middleware('role:admin')
@@ -151,9 +182,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'appointments' => Appointment::with(['customer', 'vehicle', 'serviceBay', 'jobCard'])
                 ->latest('scheduled_at')
                 ->get(),
-            'technicians' => User::role('technician')->orderBy('name')->get(),
+            'mechanics' => User::role('mechanic')->orderBy('name')->get(),
             'users' => User::with('roles')->orderBy('name')->get(),
-            'jobCards' => JobCard::with(['vehicle', 'technician'])->latest()->get(),
+            'staffApplications' => StaffApplication::where('status', 'pending')->latest()->get(),
+            'jobCards' => JobCard::with(['vehicle', 'mechanic'])->latest()->get(),
             'bays' => ServiceBay::orderBy('name')->get(),
             'pendingPurchaseOrders' => PurchaseOrder::with(['supplier', 'part'])
                 ->where('status', 'pending_approval')
@@ -163,6 +195,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->where('method', 'cash')
                 ->where('status', 'awaiting_cash_confirmation')
                 ->latest()
+                ->get(),
+            'recentPayments' => Payment::with(['customer', 'jobCard.vehicle'])
+                ->where('status', 'paid')
+                ->latest('paid_at')
+                ->limit(10)
                 ->get(),
             'metrics' => [
                 'total_appointments' => Appointment::count(),
@@ -175,16 +212,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ]);
     })->middleware('role:admin')->name('admin.dashboard');
 
+    Route::get('/admin/reports', [WorkshopReportController::class, 'index'])
+        ->middleware('role:admin')
+        ->name('admin.reports');
+    Route::get('/admin/reports/export', [WorkshopReportController::class, 'export'])
+        ->middleware('role:admin')
+        ->name('admin.reports.export');
+
     Route::post('/workshop/job-cards', [JobCardController::class, 'store'])
         ->middleware('role:admin')
         ->name('workshop.job-cards.store');
 
     Route::patch('/workshop/job-cards/{jobCard}', [JobCardController::class, 'update'])
-        ->middleware('role:technician|admin')
+        ->middleware('role:mechanic|admin')
         ->name('workshop.job-cards.update');
 
     Route::post('/workshop/requisitions', [PartRequisitionController::class, 'store'])
-        ->middleware('role:technician|admin')
+        ->middleware('role:mechanic|admin')
         ->name('workshop.requisitions.store');
 
     Route::get('/inventory/dashboard', function () {
@@ -206,7 +250,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->middleware('role:inventory_manager')->name('inventory.dashboard');
 
     Route::get('/inventory/parts/{part}/photo', [PartController::class, 'photo'])
-        ->middleware('role:technician|inventory_manager|admin')
+        ->middleware('role:mechanic|inventory_manager|admin')
         ->name('inventory.parts.photo');
 
     Route::post('/inventory/parts/{part}/photo', [PartController::class, 'updatePhoto'])

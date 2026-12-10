@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Workshop;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobCard;
+use App\Models\Part;
 use App\Models\PartRequisition;
+use App\Services\WorkspaceActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -22,11 +24,11 @@ class PartRequisitionController extends Controller
         $jobCard = JobCard::findOrFail($validated['job_card_id']);
         $user = $request->user();
 
-        if ($user->hasRole('technician') && ! $user->hasRole('admin')) {
-            abort_unless($jobCard->technician_id === $user->id, 403);
+        if ($user->hasRole('mechanic') && ! $user->hasRole('admin')) {
+            abort_unless($jobCard->mechanic_id === $user->id, 403);
         }
 
-        PartRequisition::create([
+        $requisition = PartRequisition::create([
             'job_card_id' => $jobCard->id,
             'part_id' => $validated['part_id'],
             'requested_by' => $user->id,
@@ -34,6 +36,15 @@ class PartRequisitionController extends Controller
             'status' => 'pending',
             'remarks' => $validated['remarks'] ?? null,
         ]);
+
+        $part = Part::findOrFail($requisition->part_id);
+        app(WorkspaceActivity::class)->notifyRole(
+            'inventory_manager',
+            'Part request needs review',
+            $user->name.' requested '.$requisition->quantity_requested.' × '.$part->name.' for '.$jobCard->job_number.'.',
+            route('inventory.dashboard', [], false).'#inventory-requisitions',
+            'inventory',
+        );
 
         return back()->with('status', 'Spare part requisition submitted to Inventory.');
     }

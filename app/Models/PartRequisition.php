@@ -7,6 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PartRequisition extends Model
 {
+    protected $fillable = [
+        'job_card_id',
+        'part_id',
+        'requested_by',
+        'processed_by',
+        'quantity_requested',
+        'status',
+        'remarks',
+        'unit_price',
+    ];
+
     protected function casts(): array
     {
         return [

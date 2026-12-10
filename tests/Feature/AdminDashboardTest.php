@@ -17,7 +17,7 @@ class AdminDashboardTest extends TestCase
     {
         Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
-        Role::firstOrCreate(['name' => 'technician', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'mechanic', 'guard_name' => 'web']);
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -55,7 +55,7 @@ class AdminDashboardTest extends TestCase
     {
         $admin = $this->userWithRole('admin');
         $customer = $this->userWithRole('customer');
-        $technician = $this->userWithRole('technician');
+        $mechanic = $this->userWithRole('mechanic');
         $inventoryManager = $this->userWithRole('inventory_manager');
         $otherAdmin = $this->userWithRole('admin');
 
@@ -77,7 +77,7 @@ class AdminDashboardTest extends TestCase
 
         $this->actingAs($admin);
 
-        foreach ([$customer, $technician, $inventoryManager, $otherAdmin] as $user) {
+        foreach ([$customer, $mechanic, $inventoryManager, $otherAdmin] as $user) {
             $this->delete(route('admin.users.destroy', $user))
                 ->assertRedirect(route('admin.dashboard'))
                 ->assertSessionHas('status');
@@ -94,7 +94,7 @@ class AdminDashboardTest extends TestCase
     {
         $admin = $this->userWithRole('admin');
         $customer = $this->userWithRole('customer');
-        $technician = $this->userWithRole('technician');
+        $mechanic = $this->userWithRole('mechanic');
 
         $this->actingAs($admin)
             ->from(route('admin.dashboard'))
@@ -103,11 +103,11 @@ class AdminDashboardTest extends TestCase
             ->assertSessionHasErrors('user');
 
         $this->actingAs($customer)
-            ->delete(route('admin.users.destroy', $technician))
+            ->delete(route('admin.users.destroy', $mechanic))
             ->assertForbidden();
 
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
-        $this->assertDatabaseHas('users', ['id' => $technician->id]);
+        $this->assertDatabaseHas('users', ['id' => $mechanic->id]);
     }
 
     private function userWithRole(string $role): User

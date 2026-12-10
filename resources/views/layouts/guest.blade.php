@@ -13,6 +13,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="guest-workspace min-h-screen font-sans text-slate-900 antialiased">
+        <x-action-notifications />
         <div class="relative isolate flex min-h-screen flex-col overflow-hidden">
             <div class="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-orange-500/10 blur-3xl"></div>
             <div class="pointer-events-none absolute -right-40 bottom-0 h-[32rem] w-[32rem] rounded-full bg-blue-500/10 blur-3xl"></div>

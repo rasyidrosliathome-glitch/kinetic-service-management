@@ -14,27 +14,35 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="min-h-screen font-sans antialiased text-slate-900">
-        <div class="app-workspace min-h-screen">
+        <div class="app-workspace min-h-screen" x-data="{ sidebarOpen: false }">
             @include('layouts.navigation')
 
-            @isset($header)
-                <header class="workspace-header border-b border-slate-200/80 bg-white/90 shadow-sm shadow-slate-900/[0.02]">
-                    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
-                </header>
-            @endisset
+            <div class="workspace-shell mx-auto flex max-w-[100rem]">
+                @include('layouts.workspace-sidebar')
 
-            <main class="pb-12">
-                {{ $slot }}
-            </main>
+                <div class="workspace-content min-w-0 flex-1">
+                    <x-action-notifications />
 
-            <footer class="workspace-footer border-t border-slate-200/80 bg-white/80">
-                <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-                    <span>© {{ date('Y') }} Kinetic Service Management</span>
-                    <span>Keep every workshop moving.</span>
+                    @isset($header)
+                        <header class="workspace-header border-b border-slate-200/80 bg-white/90 shadow-sm shadow-slate-900/[0.02]">
+                            <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                                {{ $header }}
+                            </div>
+                        </header>
+                    @endisset
+
+                    <main id="workspace-dashboard" class="pb-12">
+                        {{ $slot }}
+                    </main>
+
+                    <footer class="workspace-footer mt-auto border-t border-slate-200/80 bg-white/80">
+                        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+                            <span>© {{ date('Y') }} Kinetic Service Management</span>
+                            <span>Keep every workshop moving.</span>
+                        </div>
+                    </footer>
                 </div>
-            </footer>
+            </div>
         </div>
     </body>
 </html>

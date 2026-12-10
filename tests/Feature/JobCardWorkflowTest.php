@@ -15,13 +15,13 @@ class JobCardWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_technician_can_only_update_assigned_job_cards(): void
+    public function test_mechanic_can_only_update_assigned_job_cards(): void
     {
-        $technician = $this->userWithRole('technician');
-        $otherTechnician = $this->userWithRole('technician');
-        $jobCard = $this->jobCardAssignedTo($otherTechnician);
+        $mechanic = $this->userWithRole('mechanic');
+        $otherMechanic = $this->userWithRole('mechanic');
+        $jobCard = $this->jobCardAssignedTo($otherMechanic);
 
-        $this->actingAs($technician)
+        $this->actingAs($mechanic)
             ->patch(route('workshop.job-cards.update', $jobCard), [
                 'status' => 'in_progress',
             ])
@@ -33,17 +33,17 @@ class JobCardWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_technician_must_advance_job_cards_in_workflow_order(): void
+    public function test_mechanic_must_advance_job_cards_in_workflow_order(): void
     {
-        $technician = $this->userWithRole('technician');
-        $jobCard = $this->jobCardAssignedTo($technician);
+        $mechanic = $this->userWithRole('mechanic');
+        $jobCard = $this->jobCardAssignedTo($mechanic);
 
-        $this->actingAs($technician)
-            ->from(route('technician.dashboard'))
+        $this->actingAs($mechanic)
+            ->from(route('mechanic.dashboard'))
             ->patch(route('workshop.job-cards.update', $jobCard), [
                 'status' => 'completed',
             ])
-            ->assertRedirect(route('technician.dashboard'))
+            ->assertRedirect(route('mechanic.dashboard'))
             ->assertSessionHasErrors('status');
 
         $this->assertDatabaseHas('job_cards', [
@@ -52,13 +52,14 @@ class JobCardWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_technician_can_progress_an_assigned_job_through_each_stage(): void
+    public function test_mechanic_can_progress_an_assigned_job_through_each_stage(): void
     {
-        $technician = $this->userWithRole('technician');
-        $jobCard = $this->jobCardAssignedTo($technician);
+        $mechanic = $this->userWithRole('mechanic');
+        $jobCard = $this->jobCardAssignedTo($mechanic);
+        $customer = User::findOrFail($jobCard->appointment->user_id);
 
         foreach (['in_progress', 'quality_check', 'completed'] as $status) {
-            $this->actingAs($technician)
+            $this->actingAs($mechanic)
                 ->patch(route('workshop.job-cards.update', $jobCard), [
                     'status' => $status,
                     'labor_hours' => 1.5,
@@ -79,14 +80,15 @@ class JobCardWorkflowTest extends TestCase
         $this->assertDatabaseHas('service_logs', [
             'job_card_id' => $jobCard->id,
         ]);
+        $this->assertSame(3, $customer->notifications()->count());
     }
 
     public function test_customers_can_follow_only_their_own_repair_progress(): void
     {
-        $technician = $this->userWithRole('technician');
-        $customerJob = $this->jobCardAssignedTo($technician);
+        $mechanic = $this->userWithRole('mechanic');
+        $customerJob = $this->jobCardAssignedTo($mechanic);
         $customerJob->update(['status' => 'in_progress']);
-        $otherCustomerJob = $this->jobCardAssignedTo($technician);
+        $otherCustomerJob = $this->jobCardAssignedTo($mechanic);
 
         Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
         $customer = User::findOrFail($customerJob->appointment->user_id);
@@ -104,8 +106,8 @@ class JobCardWorkflowTest extends TestCase
     public function test_admin_can_override_a_job_card_status(): void
     {
         $admin = $this->userWithRole('admin');
-        $technician = $this->userWithRole('technician');
-        $jobCard = $this->jobCardAssignedTo($technician);
+        $mechanic = $this->userWithRole('mechanic');
+        $jobCard = $this->jobCardAssignedTo($mechanic);
 
         $this->actingAs($admin)
             ->patch(route('workshop.job-cards.update', $jobCard), [
@@ -119,11 +121,11 @@ class JobCardWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_technician_can_only_request_parts_for_assigned_job_cards(): void
+    public function test_mechanic_can_only_request_parts_for_assigned_job_cards(): void
     {
-        $technician = $this->userWithRole('technician');
-        $otherTechnician = $this->userWithRole('technician');
-        $jobCard = $this->jobCardAssignedTo($otherTechnician);
+        $mechanic = $this->userWithRole('mechanic');
+        $otherMechanic = $this->userWithRole('mechanic');
+        $jobCard = $this->jobCardAssignedTo($otherMechanic);
         $partId = DB::table('parts')->insertGetId([
             'sku' => 'TEST-PART-1',
             'name' => 'Test brake pad',
@@ -132,7 +134,7 @@ class JobCardWorkflowTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($technician)
+        $this->actingAs($mechanic)
             ->post(route('workshop.requisitions.store'), [
                 'job_card_id' => $jobCard->id,
                 'part_id' => $partId,
@@ -143,7 +145,43 @@ class JobCardWorkflowTest extends TestCase
         $this->assertDatabaseCount('part_requisitions', 0);
     }
 
-    private function jobCardAssignedTo(User $technician): JobCard
+    public function test_mechanic_can_request_parts_for_assigned_job_cards(): void
+    {
+        $mechanic = $this->userWithRole('mechanic');
+        $inventoryAssistant = $this->userWithRole('inventory_manager');
+        $jobCard = $this->jobCardAssignedTo($mechanic);
+        $partId = DB::table('parts')->insertGetId([
+            'sku' => 'TEST-PART-2',
+            'name' => 'Test oil filter',
+            'category' => 'Filters',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($mechanic)
+            ->post(route('workshop.requisitions.store'), [
+                'job_card_id' => $jobCard->id,
+                'part_id' => $partId,
+                'quantity_requested' => 2,
+                'remarks' => 'Needed for service',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('part_requisitions', [
+            'job_card_id' => $jobCard->id,
+            'part_id' => $partId,
+            'requested_by' => $mechanic->id,
+            'quantity_requested' => 2,
+            'status' => 'pending',
+            'remarks' => 'Needed for service',
+        ]);
+        $this->assertSame(
+            'Part request needs review',
+            $inventoryAssistant->notifications()->firstOrFail()->data['title'],
+        );
+    }
+
+    private function jobCardAssignedTo(User $mechanic): JobCard
     {
         $customer = User::factory()->create(['email_verified_at' => now()]);
         $vehicle = Vehicle::create([
@@ -166,7 +204,7 @@ class JobCardWorkflowTest extends TestCase
             'job_number' => 'TEST-JOB-' . $customer->id,
             'appointment_id' => $appointment->id,
             'vehicle_id' => $vehicle->id,
-            'technician_id' => $technician->id,
+            'mechanic_id' => $mechanic->id,
             'status' => 'pending',
         ]);
     }
